@@ -72,6 +72,18 @@ export type { PinConfig } from './config.js'
 import { canonicalizeModelId, capabilityOf } from './capability-scoring.js'
 import { attachSettingsSection, LivePinConfig } from './settings.js'
 
+/** Hang protection for one tier lookup (R9 B4): a resolveModelInfo that never
+ *  answers must not stall the shared in-flight derivation — every later child
+ *  creation awaits it, and the F1 verdict refresh rides the same promise. The
+ *  race aborts the lookup after this window; the AbortSignal reaches
+ *  cooperating adapters, the race frees the derivation either way. */
+export const TIER_LOOKUP_TIMEOUT_MS = 8_000
+/** How long a timed-out route stays skipped (B4): bounded so a slow-but-live
+ *  adapter is retried by a later rederive — the sentinel never persists. */
+export const TIER_LOOKUP_RETRY_MS = 60_000
+/** Race sentinel for one timed-out tier lookup (B4). */
+const TIER_LOOKUP_TIMED_OUT = Symbol('dsh-subagent-plus tier-lookup timed out')
+
 export type { PinConfigRuntime } from './config.js'
 
 // P1 (PH3): the transcript inject row's producer kind. MessageSourceMap is a
@@ -208,6 +220,12 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
   // cache empties on adapter updates so derivation self-heals when a model's
   // tier vocabulary changes.
   const tierCache = new Map<string, { efforts?: readonly { id: string }[]; description?: string }>()
+  /** Routes whose tier lookup timed out inside the retry window (B4). The
+   *  sentinel deliberately lives OUTSIDE tierCache: that cache holds only
+   *  settled effort vocabularies (an effort-less entry would freeze derived
+   *  rows — the 2026-12-17 Low-effort forensics), so a timed-out route leaves
+   *  it uncached and is skipped here instead. Cleared on adapters-updated. */
+  const tierLookupTimeouts = new Map<string, number>()
   let derivedRows: readonly NameMapEntryView[] = []
   let deriveGeneration = 0
   let deriveInFlight: Promise<void> | undefined
@@ -219,6 +237,8 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
     const key = routeKey(route)
     const cached = tierCache.get(key)
     if (cached !== undefined) return cached
+    const timedOutAt = tierLookupTimeouts.get(key)
+    if (timedOutAt !== undefined && Date.now() - timedOutAt < TIER_LOOKUP_RETRY_MS) return {}
     let llm: unknown
     try {
       llm = ctx.get('llm')
@@ -228,8 +248,23 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
     if (llm === undefined || typeof llm !== 'object') return {}
     const resolve = (llm as { resolveModelInfo?: unknown }).resolveModelInfo
     if (typeof resolve !== 'function') return {}
+    const controller = new AbortController()
+    let timeout: ReturnType<typeof setTimeout> | undefined
     try {
-      const settled: unknown = await (resolve as (provider: string, model: string) => unknown)(route.provider, route.model)
+      const lookup = (resolve as (provider: string, model: string, signal?: AbortSignal) => Promise<unknown>)(route.provider, route.model, controller.signal)
+      const timedOut = new Promise<typeof TIER_LOOKUP_TIMED_OUT>(onTimeout => {
+        timeout = setTimeout(() => { controller.abort(); onTimeout(TIER_LOOKUP_TIMED_OUT) }, TIER_LOOKUP_TIMEOUT_MS)
+      })
+      const settled: unknown = await Promise.race([lookup, timedOut])
+      if (settled === TIER_LOOKUP_TIMED_OUT) {
+        // B4 (R9 audit): skip this route for the retry window; the next
+        // rederive retries it. The abandoned lookup may settle or reject long
+        // after the derivation moved on — its late rejection is expected and
+        // must not surface as an unhandled one.
+        lookup.catch(() => { /* a timed-out lookup's late rejection is expected */ })
+        tierLookupTimeouts.set(key, Date.now())
+        return {}
+      }
       const info = settled as { reasoning?: { efforts?: readonly { id: string }[] }; description?: string } | undefined
       const efforts = info?.reasoning?.efforts === undefined ? undefined : info.reasoning.efforts.map(effort => ({ id: effort.id }))
       const extras = { efforts, description: info?.description }
@@ -245,6 +280,8 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
     } catch {
       // Failures stay uncached — the next derivation retries.
       return {}
+    } finally {
+      if (timeout !== undefined) clearTimeout(timeout)
     }
   }
 
@@ -862,6 +899,7 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
     registeredRoutes.clear()
     nameRouteVerdicts.clear()
     nameRouteVerdictsReady = false
+    tierLookupTimeouts.clear()
   }
   let adaptersTimer: ReturnType<typeof setTimeout> | undefined
   ctx.on('llm/adapters-updated', () => {

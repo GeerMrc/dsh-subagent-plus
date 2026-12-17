@@ -818,6 +818,43 @@ describe('derived defaults (X4, ADR 0014 d2)', () => {
     expect(model.select).toHaveBeenLastCalledWith({ provider: 'hh', model: 'Qwen3.8-27B-FP8' })
   })
 
+  it('B4: a hung resolveModelInfo times out — the derivation settles without it and the sentinel is bounded', async () => {
+    vi.useFakeTimers()
+    try {
+      // One candidate's lookup never answers (a hung adapter that ignores
+      // the AbortSignal); the other answers with a ladder.
+      const hang = new Promise<never>(() => { /* never settles */ })
+      const hungLlm = {
+        listProviders: () => [{ id: 'sz' }, { id: 'hh' }],
+        listModels: async (provider: string) => (provider === 'hh' ? ['model-x2'] : ['model-x1']).map(id => ({ id })),
+        resolveModelInfo: (provider: string): unknown => (provider === 'hh'
+          ? hang
+          : { reasoning: { efforts: ['off', 'low', 'high'].map(id => ({ id })) } }),
+      }
+      const { TIER_LOOKUP_TIMEOUT_MS, TIER_LOOKUP_RETRY_MS } = await import('../src/index.js')
+      const { ctx } = await derivedContext({}, { llm: hungLlm })
+      // The initial derivation hangs on hh; the race's timeout frees it — the
+      // rows settle with sz materialised and hh skipped under the sentinel.
+      await vi.advanceTimersByTimeAsync(TIER_LOOKUP_TIMEOUT_MS + 100)
+      const reviewer = memberAgent('plan-reviewer')
+      await fireCreated(ctx, reviewer)
+      expect(((reviewer as unknown as { model: MockModel }).model).select)
+        .toHaveBeenCalledWith({ provider: 'sz', model: 'model-x1', reasoningEffort: 'high' })
+      // The sentinel is bounded: once the retry window passes, a later child's
+      // rederive retries the hung route (it times out again) — no stall, no
+      // persisted skip. The F slot still lands on hh, effort-less.
+      await vi.advanceTimersByTimeAsync(TIER_LOOKUP_RETRY_MS + 100)
+      const tester = memberAgent('tester-x')
+      const created = fireCreated(ctx, tester)
+      await vi.advanceTimersByTimeAsync(TIER_LOOKUP_TIMEOUT_MS + 100)
+      await created
+      expect(((tester as unknown as { model: MockModel }).model).select)
+        .toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('a step-boundary check refreshes a route-equal selection whose effort drifted (forensics D3)', async () => {
     // The strategy selected {sz, medium}; a later same-route selection
     // stripped the effort. At the step boundary the intended effort rides the
