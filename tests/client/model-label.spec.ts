@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { childTintedLabel, labelPlan, resolveBadgeText, type LocalizedBadgeText } from '../../src/client/model-label.js'
+import { badgedNameOrder, childTintedLabel, labelPlan, resolveBadgeText, type LocalizedBadgeText } from '../../src/client/model-label.js'
 
 const address = { mode: 'continuable' }
 
@@ -29,6 +29,17 @@ describe('labelPlan (round-4 label treatments)', () => {
     expect(childTintedLabel(address, 'trigger')).toBe(true)
     expect(childTintedLabel(address, 'menu')).toBe(false)
     expect(childTintedLabel(null, 'trigger')).toBe(false)
+  })
+})
+
+describe('badgedNameOrder (official fallback order, extracted pure)', () => {
+  it('leads with the badge on the collapsed trigger', () => {
+    expect(badgedNameOrder('trigger')).toBe('badge-first')
+  })
+
+  it('leads with the name in menus and option rows', () => {
+    expect(badgedNameOrder('menu')).toBe('name-first')
+    expect(badgedNameOrder('option')).toBe('name-first')
   })
 })
 

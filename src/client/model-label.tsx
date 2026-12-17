@@ -121,6 +121,17 @@ export function resolveBadgeText(text: ModelBadgeView['text'], resolveText?: Bad
 /** Amber inline tint on the child's trigger label; geometry stays the seat's. */
 const childRouteStyle = { color: 'var(--dsw-alias-state-warn-primary)' } as const
 
+/**
+ * Which of the badged name's parts leads, mirroring the official fallback's
+ * order: the badge Tag precedes the name on the trigger, follows it in menus
+ * and option rows.
+ * @param placement - where the seat renders this label.
+ * @returns `'badge-first'` for the collapsed trigger, `'name-first'` otherwise.
+ */
+export function badgedNameOrder(placement: ModelLabelOwnerView['placement']): 'badge-first' | 'name-first' {
+  return placement === 'trigger' ? 'badge-first' : 'name-first'
+}
+
 /** One label render for the model seat: the amber provider-qualified route
  *  on a child's trigger; the official default with a small provider prefix
  *  on the trigger and root-menu current-value rows (every session); the
@@ -150,7 +161,7 @@ export function ModelLabel({ useSession, provider, model, placement, resolveText
   const badgeTag = <span data-dsmp-badge><Tag tone={badge.tone}>{resolveBadgeText(badge.text, resolveText)}</Tag></span>
   return (
     <span data-dsmp-badged-name>
-      {placement === 'trigger' ? <>{badgeTag}{' '}{name}</> : <>{name}{' '}{badgeTag}</>}
+      {badgedNameOrder(placement) === 'badge-first' ? <>{badgeTag}{' '}{name}</> : <>{name}{' '}{badgeTag}</>}
     </span>
   )
 }
