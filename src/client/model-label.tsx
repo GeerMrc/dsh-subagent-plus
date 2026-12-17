@@ -60,8 +60,19 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 /** The seat this module registers on. */
 export const MODEL_LABEL_SLOT = 'conversation.input.model.label'
 
-/** Standard session-scope seat props plus the locale seat. */
-export type ModelLabelProps = PropsRuntime<typeof MODEL_LABEL_SLOT> & PropsLocale<LocaleKey> & ModelLabelOwnerView
+/** Well-formed badge text: a literal, or translations that carry the required
+ *  English entry — the shape the official locale resolver accepts. */
+export type LocalizedBadgeText = string | { readonly en: string; readonly [locale: string]: string }
+
+/** Resolves localized badge text through the active language: the official
+ *  locale service's `resolveText`, handed in by the label registration's
+ *  inject factory as a plain prop (InjectFace maps only `hooks:` members to
+ *  `use*` hooks). Malformed maps never reach it. */
+export type BadgeTextResolver = (text: LocalizedBadgeText) => string
+
+/** Standard session-scope seat props plus the locale seat and the
+ *  registration's badge-text resolver. */
+export type ModelLabelProps = PropsRuntime<typeof MODEL_LABEL_SLOT> & PropsLocale<LocaleKey> & ModelLabelOwnerView & { resolveText?: BadgeTextResolver }
 
 /**
  * Which label treatment one render takes, by session kind and seat placement:
@@ -88,14 +99,23 @@ export function childTintedLabel(subagent: object | null | undefined, placement:
 }
 
 /**
- * Resolve a badge's provider-authored text for display: a literal shows
- * itself; a translation map takes its required English entry (the seat does
- * not hand the owner a locale resolver).
+ * Resolve a badge's provider-authored text for display. With a resolver the
+ * text runs the official active-language fallback chain (the same
+ * `resolveText: text => ctx.locale.resolveText(text)` the official model
+ * seat injects); without one — the seat predates the injection, or a unit
+ * context — the required English entry is the official fallback's own
+ * degrade seed.
  * @param text - the badge's literal or translations.
+ * @param resolveText - the registration's locale resolver, when handed in.
  * @returns the text to display.
  */
-export function resolveBadgeText(text: ModelBadgeView['text']): string {
-  return typeof text === 'string' ? text : text.en ?? ''
+export function resolveBadgeText(text: ModelBadgeView['text'], resolveText?: BadgeTextResolver): string {
+  if (typeof text === 'string') return resolveText !== undefined ? resolveText(text) : text
+  // A translation map without the required English entry is malformed
+  // provider data: degrade before any resolver runs.
+  const en = text.en
+  if (en === undefined) return ''
+  return resolveText !== undefined ? resolveText({ ...text, en }) : en
 }
 
 /** Amber inline tint on the child's trigger label; geometry stays the seat's. */
@@ -105,7 +125,7 @@ const childRouteStyle = { color: 'var(--dsw-alias-state-warn-primary)' } as cons
  *  on a child's trigger; the official default with a small provider prefix
  *  on the trigger and root-menu current-value rows (every session); the
  *  plain official default on the dropdown option rows. */
-export function ModelLabel({ useSession, provider, model, placement }: ModelLabelProps) {
+export function ModelLabel({ useSession, provider, model, placement, resolveText }: ModelLabelProps) {
   const subagent = useSession((snapshot: SessionSnapshot) => snapshot.subagent)
   const plan = labelPlan(subagent, placement)
   if (plan.tinted) {
@@ -113,12 +133,24 @@ export function ModelLabel({ useSession, provider, model, placement }: ModelLabe
     return <span data-dsmp-child-route style={childRouteStyle} title={label}>{label}</span>
   }
   // Official default replication (ModelSelect's renderModelLabel fallback):
-  // the badge Tag precedes the name on the trigger, follows it in menus.
+  // the badge Tag precedes the name on the trigger, follows it in menus. The
+  // seat wraps slot content in a plain span only, so the official
+  // `.badgedName` geometry (flex row, ellipsized name, never-shrinking badge
+  // — ModelSelect.module.css) is restated in PAGE_STYLE_CSS over these
+  // data-dsmp anchors; the badge's wrapper span carries the anchor because
+  // Tag forwards no arbitrary props.
   const badge = model.badge
-  const name = <>{plan.prefixed ? <span data-dsmp-provider title={provider.name}>{`${provider.id}/`}</span> : null}{model.name}</>
+  const name = (
+    <span data-dsmp-badged-name-text>
+      {plan.prefixed ? <span data-dsmp-provider title={provider.name}>{`${provider.id}/`}</span> : null}
+      {model.name}
+    </span>
+  )
   if (badge === undefined) return name
-  const badgeTag = <Tag tone={badge.tone}>{resolveBadgeText(badge.text)}</Tag>
-  return placement === 'trigger'
-    ? <>{badgeTag}{' '}{name}</>
-    : <>{name}{' '}{badgeTag}</>
+  const badgeTag = <span data-dsmp-badge><Tag tone={badge.tone}>{resolveBadgeText(badge.text, resolveText)}</Tag></span>
+  return (
+    <span data-dsmp-badged-name>
+      {placement === 'trigger' ? <>{badgeTag}{' '}{name}</> : <>{name}{' '}{badgeTag}</>}
+    </span>
+  )
 }

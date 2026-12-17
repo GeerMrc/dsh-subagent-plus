@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { childTintedLabel, labelPlan, resolveBadgeText } from '../../src/client/model-label.js'
+import { childTintedLabel, labelPlan, resolveBadgeText, type LocalizedBadgeText } from '../../src/client/model-label.js'
 
 const address = { mode: 'continuable' }
 
@@ -46,6 +46,35 @@ describe('resolveBadgeText (official-default replication input)', () => {
   })
 })
 
+describe('resolveBadgeText (resolver path — active-language resolution, R9 C-1)', () => {
+  it('runs a translation map through the handed-in resolver', () => {
+    // The official resolveText walks the active language's fallback chain;
+    // this stand-in models the zh side of it.
+    const resolveText = (text: LocalizedBadgeText): string => (typeof text === 'string' ? text : text.zh ?? text.en)
+    expect(resolveBadgeText({ en: 'Recommended', zh: '推荐' }, resolveText)).toBe('推荐')
+  })
+
+  it('hands a literal to the resolver instead of bypassing it', () => {
+    const seen: string[] = []
+    const resolveText = (text: LocalizedBadgeText): string => {
+      seen.push(typeof text === 'string' ? text : 'map')
+      return 'resolved'
+    }
+    expect(resolveBadgeText('Pro', resolveText)).toBe('resolved')
+    expect(seen).toEqual(['Pro'])
+  })
+
+  it('never lets a malformed map reach the resolver', () => {
+    const seen: string[] = []
+    const resolveText = (text: LocalizedBadgeText): string => {
+      seen.push(typeof text === 'string' ? text : 'map')
+      return 'resolved'
+    }
+    expect(resolveBadgeText({ fr: 'Pro' }, resolveText)).toBe('')
+    expect(seen).toEqual([])
+  })
+})
+
 describe('model-label seat wiring (source assertions)', () => {
   const entry = readFileSync(join(process.cwd(), 'src', 'client', 'index.ts'), 'utf8')
   const label = readFileSync(join(process.cwd(), 'src', 'client', 'model-label.tsx'), 'utf8')
@@ -69,5 +98,20 @@ describe('model-label seat wiring (source assertions)', () => {
     expect(label).toContain("placement === 'trigger'")
     expect(label).toContain(`<>{badgeTag}{' '}{name}</>`)
     expect(label).toContain(`<>{name}{' '}{badgeTag}</>`)
+  })
+
+  it('hands the label the official locale resolver through the registration inject factory', () => {
+    expect(entry).toContain('resolveText: text => ctx.locale.resolveText(text)')
+    expect(label).toContain('resolveText?: BadgeTextResolver')
+  })
+
+  it('restates the official badged-name geometry over data-dsmp anchors', () => {
+    const styles = readFileSync(join(process.cwd(), 'src', 'client', 'settings-styles.ts'), 'utf8')
+    for (const anchor of ['data-dsmp-badged-name', 'data-dsmp-badged-name-text', 'data-dsmp-badge']) {
+      expect(label, `${anchor} must be rendered by the label`).toContain(anchor)
+    }
+    for (const declaration of ['display: inline-flex', 'gap: 4px', 'vertical-align: baseline', 'text-overflow: ellipsis', 'flex: none']) {
+      expect(styles, `${declaration} is the official .badgedName/.badgedNameText/.badge geometry`).toContain(declaration)
+    }
   })
 })

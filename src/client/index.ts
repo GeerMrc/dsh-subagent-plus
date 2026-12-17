@@ -25,7 +25,7 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { PinConfig } from '../config.js'
 import { loadCatalog, type ModelCatalogResult, type ModelsCatalogResult } from './catalog-load.js'
 import { en, NS, zh } from './locales.js'
-import { ModelLabel, MODEL_LABEL_SLOT } from './model-label.tsx'
+import { ModelLabel, MODEL_LABEL_SLOT, type BadgeTextResolver } from './model-label.tsx'
 import { LINEAGE_TITLE_SLOT, LineageTitle } from './lineage-title.tsx'
 import { ROSTER_SECTION_ACTIONS_SLOT, ROSTER_SECTION_ID, ROSTER_SECTION_SLOT, RosterSection, RosterSectionCount, rosterFace } from './roster-section.tsx'
 import { OfficialLimitsController, type OfficialLimitsValue } from './official-surfaces.ts'
@@ -71,6 +71,16 @@ export function apply(ctx: Context): void {
   ctx.slots.inject(MODEL_LABEL_SLOT, () => ctx.slots.register({
     name: MODEL_LABEL_SLOT,
     locale: NS,
+    // The official seat resolves provider-authored badge text through the
+    // locale service's active-language chain (ModelSelectInjected's
+    // `resolveText: text => ctx.locale.resolveText(text)`); without a
+    // resolver the label hard-falls to English. InjectFace passes plain
+    // members through as props, so the label receives `resolveText` directly
+    // (only `hooks:` members become `use*` hooks). Reading the service per
+    // call keeps the resolver on the active language after a switch.
+    inject: (): { resolveText: BadgeTextResolver } => ({
+      resolveText: text => ctx.locale.resolveText(text),
+    }),
   }, ModelLabel))
 
   // Session panel roster (round 5): the official subagents activity lists each

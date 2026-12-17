@@ -359,10 +359,35 @@ export const rowPopupButtonStyle = {
  *    appearance, no functional loss. The retired sibling-switcher tree never
  *    mounts while this plugin is enabled (its only renderer was the
  *    displaced switcher), and when the plugin is disabled this stylesheet is
- *    not injected at all, so no tree rule remains either way. */
+ *    not injected at all, so no tree rule remains either way.
+ *
+ * 4. The model label's badged-name geometry: the official fallback that this
+ *    slot content replicates lays a badged model name out with
+ *    `ModelSelect.module.css` `.badgedName` (flex row, 4px gap, baseline,
+ *    nowrap, capped at the seat width), `.badgedNameText` (the name
+ *    ellipsizes, the badge never does — `.badge` flex none), but the seat
+ *    wraps slot content in a plain span, so those rules never reach ours.
+ *    Same values restated over the label's own `data-dsmp-badged-name`
+ *    anchors; the badge carries its anchor on a wrapper span because Tag
+ *    forwards no arbitrary props. If the host restyles its badged names the
+ *    restatement ages — pure appearance, no functional loss. */
 export const PAGE_STYLE_CSS = `
 [data-dsmp-roster-row][aria-current='true'] { color: var(--dsw-alias-state-warn-primary); }
 [data-dsmp-roster-count] { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxs-12); font-variant-numeric: tabular-nums; }
+[data-dsmp-badged-name] {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 4px;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+[data-dsmp-badged-name-text] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-dsmp-badge] { flex: none; }
 [data-slot='conversation.session.header.lineage'] [data-dsmp-crumb='ancestor'],
 [data-slot='conversation.session.header.lineage'] [data-dsmp-crumb='current'] {
   display: inline-block;
