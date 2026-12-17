@@ -26,7 +26,7 @@
 
 ## 验证方式
 
-- 子 Agent 转录首行提示（**中英双语单行**）：`[模型钉定 model pinned: 本子智能体所有请求运行 sz/…｜every request runs sz/… — dsh-subagent-plus]`、`[模型指派 model assigned: …（策略：轮询｜strategy: round-robin）— dsh-subagent-plus]`（兜底/切换/failOpen 跳过同格式）；子窗口琥珀色徽章显示实际路由。
+- 子 Agent 转录首行提示（**中英双语单行**）：`[模型钉定 model pinned: 本子智能体所有请求运行 sz/…｜every request runs sz/… — dsh-subagent-plus]`、`[模型指派 model assigned: …（策略：轮询｜strategy: round-robin）— dsh-subagent-plus]`（兜底/切换/failOpen 跳过同格式）。
 - Host 日志（`dsh-subagent-plus: …` 前缀）：`selected route "…" for child agent at creation`、`step-boundary route swap to "…" for the next step`、`route "…" failed (RATE_LIMIT); cooling down for …ms`。
 - 端到端回归流程见 `docs/e2e-manual.md`（Flow A/B/C：改策略/配兜底+死路由降级/空配置不指派对照；**Flow E：接管面**——官方页隐藏/统一保存写入官方命名空间/页头无开关断言/重启回归）。
 

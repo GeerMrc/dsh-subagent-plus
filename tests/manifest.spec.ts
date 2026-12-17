@@ -32,8 +32,13 @@ describe('plugin identity manifest (R-02)', () => {
     expect(build).toContain("JSON.stringify('dsh-subagent-plus')")
   })
 
-  it('bumped past the 0.1.x install surface (file: reinstalls skip same versions)', () => {
-    expect(pkg.version).not.toMatch(/^0\.1\./)
+  it('uses a version never published to the install surface (file: reinstalls skip same versions)', () => {
+    // The archived dev-history 0.1.0–0.2.5 numbers never reached an installed
+    // profile (the public baseline started at v0.0.1 after the repo reset),
+    // so the 0.1.x line is safe for file: installs — the guard narrows to the
+    // versions that actually shipped: 0.0.0-stage…0.0.5 and nothing else.
+    const published = ['0.0.0-stage', '0.0.1', '0.0.2', '0.0.3', '0.0.4', '0.0.5']
+    expect(published, 'bumping into a published version would make file: reinstalls a silent no-op').not.toContain(pkg.version)
   })
 
   it('keeps the version in lockstep with the CHANGELOG top entry', () => {
@@ -43,12 +48,14 @@ describe('plugin identity manifest (R-02)', () => {
     expect(pkg.version).toBe(topEntry?.[1])
   })
 
-  it('stays on the 0.0.x release line above 0.0.2 (ADR 0004)', () => {
+  it('stays on the 0.0.x→0.1.x ladder above the orphan baseline (ADR 0004, amended 2026-12-17)', () => {
     // The npm 0.3.0 package is an orphaned accidental publish (2026-10-28),
-    // not part of this product line; releases continue 0.0.2 -> 0.0.3 -> …
-    // and every version that ships has passed the user's real-test gate.
-    expect(pkg.version).toMatch(/^0\.0\.\d+$/)
-    expect(Number(pkg.version.split('.')[2])).toBeGreaterThan(2)
+    // not part of this product line. The 0.0.x line ran 0.0.2 → 0.0.5; the
+    // 2026-12-17 round-2 batch (badge removal — a user-perceivable change)
+    // opens the 0.1.x minor line per versioning §1b. The archived dev-history
+    // 0.1.0–0.2.5 numbers predate the repo reset and never shipped to npm.
+    expect(pkg.version).toMatch(/^0\.(0|1)\.\d+$/)
+    expect(pkg.version === '0.1.0' || Number(pkg.version.split('.')[2]) > 2).toBe(true)
   })
 })
 

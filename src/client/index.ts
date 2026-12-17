@@ -25,7 +25,6 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { PinConfig } from '../config.js'
 import { loadCatalog, type ModelCatalogResult, type ModelsCatalogResult } from './catalog-load.js'
-import { PinBadge } from './badge.tsx'
 import { en, NS, zh } from './locales.ts'
 import { OfficialLimitsController, type OfficialLimitsValue } from './official-surfaces.ts'
 import { SettingsSectionController, type CatalogPort, type SettingsFormPort } from './settings-controller.js'
@@ -59,18 +58,11 @@ export function apply(ctx: Context): void {
     return () => { style.remove() }
   })
 
-  // Read-only badge beside the official model selector (the closest
-  // zero-conflict neighbour of `conversation.input.model`, a single cell this
-  // plugin deliberately does not shadow). The header-utilities seat is
-  // deliberately left empty: the composer-side badge is the single in-window
-  // readout and one-shot read-only children fall back to the transcript
-  // notice (user review, 0.2.5).
-  ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
-    name: 'conversation.input.right',
-    id: NS,
-    order: 10,
-    locale: NS,
-  }, PinBadge))
+  // The child-route badge is retired (2026-12-17 round 2): the official
+  // model selector has owned the child input-bar surface since v0.2.3-alpha.3
+  // (reads the child's own durable modelSelection projection, switchable via
+  // subagents.selectModelByUser), so a parallel badge duplicated the same
+  // route on one row. Strategy provenance still rides the transcript notices.
 
   // Settings section: the shared config form owns reads and revision-fenced
   // writes; the catalogue port adapts whichever Remote namespace this host

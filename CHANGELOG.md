@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.0 (2026-12-17) — 徽章退役交还官方表面 · 派生档位自愈 · 插件页详情卡标准化
+
+- **fix(effort)!: 派生行档位（reasoning effort）空值固化链修复**
+  - **现象**：候选配置档位 `medium`，子代理官方模型选择器却显示 `Low`（且 0.3.0 输入栏徽章无档位段）——0.3.0-rc.1 宿主真机测试发现（会话日志取证：seq 4 策略选择 `{sz, medium}` 落盘正确，seq 8 被 by-name 派生行以无档位选择覆写，适配器默认 `low` 物化）。
+  - **根因**（取证判决 `docs/takeover/2026-12-17-r2/a1-effort-forensics.md`）：① `catalogueExtrasOf` 对「成功返回但无档位表」的 resolveModelInfo 结果**无条件缓存**——一次瞬时失败形态污染缓存直到下一次适配器事件；② 空档位派生照样 settle 无自愈；③ by-name 覆写与步边界「路由相等即不刷新」同类——同路由上的档位漂移永不修正。
+  - **修复**：① 仅 `efforts !== undefined` 才入缓存（空结果与 throw 同等待遇不缓存→每次子代理创建 await 的 rederive 自愈）；② 步边界检查改为「路由相等但档位与意图不符时刷新选择」。
+  - **预防**：派生输入（resolveModelInfo 档位表）的缓存键必须区分「成功但有缺」与「完整成功」；路由相等守卫须比较全部被管理维度。测试锁定：`load.spec`「effort-less 结果不缓存自愈」+「步边界档位漂移刷新」两用例。
+  - **设计内行为澄清**：派生模板有意让 test/qa 族行跑 `lowest` 档（ADR 0013/0014 分层）——`test-*` 名子代理修复后仍将跑**显式** `low`（非适配器默认）；非关键词名子代理按候选配置档位运行。
+- **feat(badge)!: 输入栏徽章退役——官方已拥有该表面**：宿主 v0.2.3-alpha.3（`04a735f556`/`28eff4efd0`/`e65f956950`）起，continuable 子会话的官方模型选择器渲染子代理自身持久 `modelSelection` 投影（可经 `subagents.selectModelByUser` 切换）——0.2.x 时代徽章作为唯一信息源的前提消亡，保留即同栏重复同源信息（用户截图实锤双显示）。移除：`badge.tsx`/孤儿 `styles.ts`/`badgeRoute`/注册/`badge.aria` 键/6 测试用例/11 处文档面；策略来源信息保留于转录通知行。provider 身份仍可达（官方选择器展开菜单分组标题）。
+- **feat(card): 插件页详情卡标准化至技能标准结构**：补「设置与使用」段；「关闭」与「兼容」合并；尾行补「问题反馈与版本发布」repo 链接；tagline 重写为与列表描述差异化的定位句（消除同屏三处近重复观感）。
+- **docs(takeover): 第二轮审核档案落 `docs/takeover/2026-12-17-r2/`**（effort 取证判决书/差距报告/A3 交叉验证条件吸收/裁定记录）；F3 `provider-managed` 守卫重定性为 watch item（0.3.0-rc.1 `subagent` 设置命名空间为纯数字 schema，该值仅存在于 tool-subagent 自身 Config——插件不编辑该面，当前不可达；回看触发＝宿主扩宽该 schema）。
+
 ## v0.0.5 (2026-12-17) — DSH 0.3.0 宿主线适配（models-remote 断代修复）
 
 - **fix(host-adapt)!: 模型目录双通道（官方 `models-remote` 断代跟进）**

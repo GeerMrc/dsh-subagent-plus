@@ -54,8 +54,8 @@ pnpm dsh --profile pin-test --patch apps/web/tests/pin-browse-picker.overlay.yml
 | ① | 子会话 `request/header` = 钉定路由（非主窗口模型） | 解压 `~/.dsh/sessions/<临时工作区slug>/<子id>/session.v4.jsonl.zstd`（zstd -dc + jq） |
 | ② | 每个子会话恰 1 条双语言钉定提示 `[模型钉定 model pinned: …]` 消息 | 同上 grep `model pinned`（双语文案子串） |
 | ③ | 主会话路由 = agent-default-model，不受影响 | 同上查主 session 目录 |
-| ④ | 子窗口徽章显示 `sz/Qwen3.8-27B-FP8`（仅输入框右侧一处；会话头部座位 0.2.5 起已删，一次性只读子窗口无徽章、以转录 notice 为准） | DOM 快照搜 `子智能体当前模型` / 截图留档 |
-| ⑤ | 主窗口无徽章、模型选择器正常 | 快照 |
+| ④ | 子窗口官方模型选择器显示子代理实际路由（v0.1.0 起徽章已退役——官方 v0.2.3-alpha.3 起拥有该表面；一次性只读子窗口以转录 notice 为准） | DOM 快照 / 截图留档 |
+| ⑤ | 主窗口模型选择器正常 | 快照 |
 | ⑥ | 空配置轮：插件 provider/model/清单全部留空后重启派 1 子 Agent（「不指派、继承主会话模型」对照组） | 改 patch 后重启 |
 
 负路径（冒烟）：钉定路由（或候选）指向未注册路由 → failOpen warn + 子请求保持原路由。`routeRegistered` 负分支已有 fake `llm` 单测覆盖（`tests/load.spec.ts` 的 pinned notice vs registration 组），手工仅作冒烟。
@@ -133,7 +133,7 @@ pnpm dsh --profile pin-test --patch apps/web/tests/pin-browse-picker.overlay.yml
 | D7 | **基准判别（ADR 0016 核心用例）：候选含 `Qwen3.8-27B-FP8` 与 `deepseek-v4.1-flash`（或同厂 27B 与新一代 flash） | 审阅族指 **deepseek-v4.1-flash**——内置基准快照排序，而非清单位置或参数量字面（用户反例成为判别用例；名称猜能力已证伪废弃） |
 | D8 | **导入导出闭环（ADR 0016 d3，Z10/Z11）**：点「导出调研任务」→剪贴板得 JSON 包（candidates＝完整目录逐条含多供应商路由；单一英文 prompt 含恰好 N/自包含/禁同上/禁引用标记/自检条款，多路接入标注 (via A / B; current candidate)）→交任意强模型→回传粘贴（**含 ```json 围栏包裹的原样复制**，导入自动剥离）→应用（面板收起，粘贴框清空不留残影） | 重复行**自动合并**（反馈明示已合并）；全空维度/越界分行被拒并逐条指出；每行命中徽章（当前候选/知识库/未命中）；给某候选 90 分→立即成为审阅族目标；**手编 {"provider":"X","model":"Y"} 限定行**→列表显示 X · Y、仅影响该路由（给备份路由低分→派生表分道）；拼错 provider→"未命中任何接入路由"提示；重导入→限定行保留；导入行可删；标题行第 4 钮「评分来源」呈**激活态**（底色/边框/文字差异）且面板**自动展开**（与导入面板互斥、无重复标题）：行栅格列表（序号/模型/分数/匹配徽标/×），同批导入共享日期仅底部单显「评估日期：…」；**「一键清除」**（悬停完整语义）一键清空→Team 重派回导入前分配（截图留证）→面板保持可关（按钮仍在）→手动关闭回三钮＋空态提示行；再次导入可还原；保存→重启→分配与导入分数一致（重派生链）；Team 徽标亮起"待保存" |
 | D9 | 分区"待保存"徽标 | 改任一 Team 相关配置（恢复默认/编辑行/导入评估）→Team 标题旁徽标即现；保存后消失；仅改候选清单（Team 无自定义行）时 Team 徽标**不**亮（派生预览非存储变更） |
-| D10 | 子窗口模型徽章 | 子 Agent 输入框右侧徽章完整显示如 `strata/Qwen3.8-Flash-Next-NVFP4 · Xhigh`（不截断；title 有全文） |
+| D10 | 子窗口模型显示 | 子 Agent 官方模型选择器显示实际路由与档位（徽章 v0.1.0 起退役） |
 | D11 | **F 轮判别①（别名＋多样性）：候选含官方裸 id**——`Qwen3.8-Flash-Next-NVFP4`＋`Qwen3.8-27B-FP8`＋官方路由 `deepseek-flash` 三条 →保存→重启 | 审阅族 4 行翻到 **deepseek-official · deepseek-flash（max 档）**（官方别名表命中 V4.1-Flash 族）；三模型各占至少一族（多样性生效）；无"未收录"徽章 |
 | D12 | **F 轮判别②（可见性契约）**：候选换成 1 条已收录（如 Qwen3.8-27B-FP8）＋1 条私有名（如 `my-ft-v2`）→保存→重启→看设置页与日志 | `my-ft-v2` 行出现**"未收录"徽章**（悬停三态说明）；defaultsHint 下出现"N 个候选未收录，暂不参与槽位分配"汇总行；日志出现一次性 warn（含该 id）；给 `my-ft-v2` 导一条 override →徽章消失、参与分配（翻盘路径）；换两条全私有名→12 行照常分配且**无**告警（回退契约） |
 | D13 | **G 轮判别①（场景 B 确定性）**：候选 [Qwen3.8-Flash-Next-NVFP4 / Qwen3.8-27B-FP8 / DeepSeek-V4-Pro] →保存→重启→打开设置页 | 三模型各占至少一族且确定性：S 族（review/audit/verif/plan）＝**Flash-Next（首列，噪声带清单序）**＋xhigh；B 族 6 行＝27B＋中档；test/qa＝V4-Pro；无模型 0 行 |

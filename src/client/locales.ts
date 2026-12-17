@@ -9,7 +9,6 @@ import type {} from '@deepseek-ai/dsh-client-ui-slots'
 export const NS = 'dsh-subagent-plus'
 
 const keys = [
-  'badge.aria',
   'nav',
   'title',
   'description',
@@ -147,7 +146,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 }
 
 export const zh: Record<LocaleKey, string> = {
-  'badge.aria': '子智能体当前模型与思考强度',
   'nav': '子Agent增强',
   'title': '子Agent增强',
   'description': '接管子智能体模型路由（安装即生效；停用请到「插件」页关闭本插件，官方行为随之恢复）：钉定单一路由，或在多条候选路由间轮询 / 随机 / 按优先级分配；可配置独立兜底路由与故障冷却降级。保存后立即对新决策生效，无需重启。',
@@ -250,7 +248,7 @@ export const zh: Record<LocaleKey, string> = {
   'advanced.respectExplicit': '尊重主智能体的显式指派',
   'advanced.respectExplicitHelp': '开启后，主智能体委派时明确指定的模型将被保留（也优先于角色关键词映射），策略只分配未指派的子智能体。仅轮询/随机/优先级策略下生效——钉定是强制指派，不吃此开关。注意：显式指派恰好等于父会话当前模型时无法识别。',
   'advanced.showNotice': '在子智能体转录中显示指派提示',
-  'advanced.showNoticeHelp': '每个子智能体的转录顶部显示一行实际路由提示（含轮询/兜底/故障切换）。例外：尊重显式指派的子智能体、钉定路由未解析且无兜底的子智能体不发；一次性只读子窗口无输入框徽章，此提示是唯一通道。',
+  'advanced.showNoticeHelp': '每个子智能体的转录顶部显示一行实际路由提示（含轮询/兜底/故障切换）。例外：尊重显式指派的子智能体、钉定路由未解析且无兜底的子智能体不发；一次性只读子窗口无输入框，此提示是它们唯一的通知通道。',
   'advanced.pinForkChildren': '同样路由 fork 型子智能体',
   'advanced.pinForkChildrenHelp': '默认关闭：fork 子智能体复用父会话前缀，改路由会失去 KV 缓存复用。',
   'advanced.failOpen': '路由未注册时放行（失败开放）',
@@ -277,7 +275,6 @@ export const zh: Record<LocaleKey, string> = {
 }
 
 export const en: Record<LocaleKey, string> = {
-  'badge.aria': 'Current subagent model and reasoning effort',
   'nav': 'Subagent Boost',
   'title': 'Subagent Boost',
   'description': 'Takes over child-agent model routing (active while installed; turn the plugin off on the Plugins page to restore the official behavior): pin one route, or spread children over candidates (round-robin / random / priority); optional independent fallback with health-aware cooldown. Saves apply to new decisions immediately — no restart.',
@@ -380,7 +377,7 @@ export const en: Record<LocaleKey, string> = {
   'advanced.respectExplicit': 'Respect explicit delegator choices',
   'advanced.respectExplicitHelp': 'Keep routes the delegating model explicitly picked (they also outrank the keyword mapping); the strategy only assigns children without an explicit pick. Effective under round-robin/random/priority only — pinned is a forced assignment and ignores this switch. A pick equal to the parent\'s current route cannot be detected.',
   'advanced.showNotice': 'Show assignment notices in child transcripts',
-  'advanced.showNoticeHelp': 'One transcript line naming the actual route (assignment, fallback, or failover) per child. Exceptions: children honored as explicitly assigned and unresolvable pins without a fallback send none; one-shot read-only child windows have no composer badge, this notice is their only channel.',
+  'advanced.showNoticeHelp': 'One transcript line naming the actual route (assignment, fallback, or failover) per child. Exceptions: children honored as explicitly assigned and unresolvable pins without a fallback send none; one-shot read-only child windows have no composer, this notice is their only channel.',
   'advanced.pinForkChildren': 'Route fork children too',
   'advanced.pinForkChildrenHelp': 'Off by default: fork children reuse the parent prefix and lose KV-cache reuse when rerouted.',
   'advanced.failOpen': 'Skip unregistered routes (fail open)',

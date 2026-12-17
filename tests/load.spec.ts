@@ -696,6 +696,42 @@ describe('derived defaults (X4, ADR 0014 d2)', () => {
     expect(((tester as unknown as { model: MockModel }).model).select).toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2', reasoningEffort: 'low' })
   })
 
+  it('an effort-less resolveModelInfo result is not cached: the next child re-derives with materialised tiers (2026-12-17 forensics D1)', async () => {
+    // One transient effort-less lookup (no reasoning section) must not freeze
+    // the derived rows: the first child routes the keyword row with no effort
+    // (F slot = second candidate under list-order fallback), and once
+    // resolveModelInfo answers with tiers the next child's row carries the
+    // materialised effort again.
+    const { llm, setTiers } = tieredLlm({})
+    const { ctx } = await derivedContext({}, { llm })
+    const first = memberAgent('tester-x')
+    await fireCreated(ctx, first)
+    expect(((first as unknown as { model: MockModel }).model).select).toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2' })
+    setTiers(qwenTiers)
+    const second = memberAgent('tester-y')
+    await fireCreated(ctx, second)
+    expect(((second as unknown as { model: MockModel }).model).select).toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2', reasoningEffort: 'low' })
+  })
+
+  it('a step-boundary check refreshes a route-equal selection whose effort drifted (forensics D3)', async () => {
+    // The strategy selected {sz, medium}; a later same-route selection
+    // stripped the effort. At the step boundary the intended effort rides the
+    // next step instead of the route-equal early return skipping it.
+    const { ctx } = await byNameContext({
+      strategy: 'round-robin',
+      priority: [{ provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: 'medium' }],
+      nameMap: [],
+    })
+    const child = plainChild()
+    await fireCreated(ctx, child)
+    await new Promise(r => setTimeout(r, 10))
+    const model = (child as unknown as { model: MockModel }).model
+    // Simulate the drift: the live selection sits on the same route with no effort.
+    model.current.mockReturnValue({ provider: 'sz', model: 'Qwen3.8-27B-FP8' })
+    await dispatchFailure(ctx, child, 'sz', 'SERVER_ERROR')
+    expect(model.select).toHaveBeenLastCalledWith({ provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: 'medium' })
+  })
+
   it('the shipped KB ranks deepseek-v4.1-flash above qwen3.8-27b end-to-end (the user counterexample, Z3)', async () => {
     const { kbEntryFor } = await import('../src/capability-scoring.js')
     // Loud precondition: these entries must exist in the shipped snapshot —

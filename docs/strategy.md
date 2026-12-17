@@ -71,7 +71,7 @@ pinForkChildren 出路）。空表＝休眠（ADR 0014→0016：默认映射开�
 
 ## 四、可观测性
 
-- 子窗口琥珀色徽章显示该子 Agent **实际**路由（读 `request/header`），分配与 failover 自动跟随，无需客户端改动。
+- 子 Agent 的**实际**路由由官方模型选择器显示（宿主 v0.2.3-alpha.3 起读子代理自身 `modelSelection` 投影；0.3.0 已验收），分配与 failover 自动跟随，无需客户端改动。
 - 转录提示（**中英双语单行**，以折叠的上下文注入行呈现）：策略指派 `[模型指派 model assigned: …（策略：轮询｜strategy: round-robin）— dsh-subagent-plus]`；钉定 `[模型钉定 model pinned: …]`；角色映射 `[按角色指派 model assigned by keyword: …]`；无可用候选 `[模型兜底 model fallback: …]`。路由失效后：策略链 `[模型切换 model reassigned: sz/… 冷却中（RATE_LIMIT），本子智能体继续使用 hh/…｜…]`；钉定 `[模型钉定兜底 …]`；角色映射 `[按角色接管 …]`（候选接管）或 `[按角色兜底 …]`。路由未注册且无接管、无兜底时 `[模型钉定跳过 …]`／`[按角色跳过 …]`（仍运行该路由，预期响亮失败）。同一子 Agent 对同一路由只提示一次，换到别的路由再提示。
 - Host 日志（`dsh-subagent-plus: …` 前缀）：`selected route "hh/…" for child agent at creation (ADR 0010)`、`selected route "…" for "<角色名>" at inbox/claimed (ADR 0012)`、`route "sz/…" failed (RATE_LIMIT); cooling down for 120000ms`、`provider "sz" failed (INVALID_CREDENTIAL); every route of it cools down for …ms`、`step-boundary route swap to "hh/…" for the next step (ADR 0010 d3)`。
 - 转录 notice 的两个边角：同一步内连续多次重试触发多次 failover（A→B→C）时，转录只报告最后一跳（中间跳见 Host 日志）；子 Agent 最后一步之后才发生的 failover 不会落转录 notice（Host 日志仍在）。
@@ -81,7 +81,7 @@ pinForkChildren 出路）。空表＝休眠（ADR 0014→0016：默认映射开�
 1. 主 Agent 显式指派默认被策略覆盖（`respectExplicit: true` 可改）。开启尊重后，显式指派**恰好等于**父会话当前路由时识别不出（判别靠"子创建路由 ≠ 父当前路由"）；父会话未加载或无 `sessions` 服务（headless）时一律按继承处理。
 2. 粘性失败（凭据/配额）当前子 Agent 通常无法救回，只影响后续指派（方案 A）。每次失败（含将被重试的失败）都先入账；换路在**下一步边界**生效——步内重试沿用本步进入提示组装时捕获的路由（宿主不变量：`agent.model.select()` 只影响后续步骤，插件不在步中改写请求）。若 provider 的 `retryPolicy` 不重试（不可重试码或额度耗尽），当前子 Agent 按官方行为失败结束，后续指派避开。
 3. 健康表与轮询游标是进程内存态：Host 重启 / 插件重载清零；多窗口共享同一 Host 进程，顺序与健康态跨窗口共享。
-4. 插件热重载后既有子 Agent 的粘住记忆丢失，其下一请求重新决策可能换路由（前缀重算一次、徽章跳变）。
+4. 插件热重载后既有子 Agent 的粘住记忆丢失，其下一请求重新决策可能换路由（前缀重算一次、官方选择器显示随换）。
 5. 流构造期的同步失败不经 `agent/request-error`，健康表学不到；未注册路由由 `failOpen` 预检跳过。
 6. `retryPolicy.mode: 'always'` 的 provider 上若路由持续失败（如硬宕机持续返回 5xx），步内重试会一直沿用已捕获的故障路由——插件无法在步中换路，该步不结束，换路就到不了下一步边界。对此类 provider 请使用有界重试策略。
 7. 子 Agent 中途 failover 需对已积累前缀重新 prefill；若首请求即失败则零代价。

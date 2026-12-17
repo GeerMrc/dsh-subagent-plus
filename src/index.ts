@@ -233,7 +233,14 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
       const info = settled as { reasoning?: { efforts?: readonly { id: string }[] }; description?: string } | undefined
       const efforts = info?.reasoning?.efforts === undefined ? undefined : info.reasoning.efforts.map(effort => ({ id: effort.id }))
       const extras = { efforts, description: info?.description }
-      tierCache.set(key, extras)
+      // Cache only a settled effort vocabulary. An effort-less success is a
+      // transient shape (the resolved info had no reasoning section), and
+      // caching it would freeze derived rows with empty materialised efforts
+      // until the next adapters-updated event (the 2026-12-17 Low-effort
+      // forensics: one such pollution made a keyword row strip the strategy's
+      // configured medium). Leave it uncached so the next rederive — every
+      // child creation awaits one — retries and self-heals.
+      if (efforts !== undefined) tierCache.set(key, extras)
       return extras
     } catch {
       // Failures stay uncached — the next derivation retries.
@@ -616,7 +623,15 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
       const route = await resolveIntendedRoute(config, agent)
       if (route === undefined) return
       const current = model.current()
-      if (current !== undefined && current.provider === route.provider && current.model === route.model) return // already there
+      // Same route is NOT already-there when the effort drifted: a by-name
+      // row or an earlier selection may have stripped or changed the effort
+      // on the same provider/model (the 2026-12-17 forensics: the strategy
+      // selected {sz, medium} and a keyword row re-selected {sz} with no
+      // effort, silently downgrading to the adapter default). Refresh the
+      // selection so the intended effort rides the next step.
+      if (current !== undefined && current.provider === route.provider && current.model === route.model) {
+        if (current.reasoningEffort === (route.reasoningEffort ?? undefined)) return // already there, effort included
+      }
       model.select({ provider: route.provider, model: route.model, ...(route.reasoningEffort === undefined ? {} : { reasoningEffort: route.reasoningEffort }) })
       ctx.logger.info(`dsh-subagent-plus: step-boundary route swap to "${routeId(route)}" for the next step (ADR 0010 d3)`)
     } catch {
