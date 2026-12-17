@@ -26,6 +26,7 @@ import type { PinConfig } from '../config.js'
 import { loadCatalog, type ModelCatalogResult, type ModelsCatalogResult } from './catalog-load.js'
 import { en, NS, zh } from './locales.js'
 import { ModelLabel, MODEL_LABEL_SLOT } from './model-label.tsx'
+import { LINEAGE_TITLE_SLOT, LineageTitle } from './lineage-title.tsx'
 import { ROSTER_SECTION_ACTIONS_SLOT, ROSTER_SECTION_ID, ROSTER_SECTION_SLOT, RosterSection, RosterSectionCount, rosterFace } from './roster-section.tsx'
 import { OfficialLimitsController, type OfficialLimitsValue } from './official-surfaces.ts'
 import { SettingsSectionController, type CatalogPort, type SettingsFormPort } from './settings-controller.js'
@@ -48,9 +49,10 @@ function asFormPort(form: { getSnapshot(): { status: string; value?: unknown; re
 export function apply(ctx: Context): void {
   const t = ctx.locale.bind(NS)
   ctx.effect(() => ctx.locale.register(NS, { zh, en }))
-  // Page-lifetime styles (the conversation-view lineage hover tint). Light
-  // DOM only: slots render without shadow roots, so a head <style> reaches
-  // the documented [data-slot] anchor seam.
+  // Page-lifetime styles: the roster's amber current row and the displaced
+  // lineage crumb's restated official look. Light DOM only: slots render
+  // without shadow roots, so a head <style> reaches the [data-slot] anchor
+  // seam.
   ctx.effect(() => {
     const style = document.createElement('style')
     style.dataset.dsmpPage = ''
@@ -95,6 +97,20 @@ export function apply(ctx: Context): void {
     key: ROSTER_SECTION_ID,
     locale: NS,
   }, RosterSectionCount))
+
+  // Lineage crumb without the switcher (round 6): the official breadcrumb seat
+  // renders the catalog-switcher trigger for subagent crumbs; the Session
+  // panel's roster now carries that wayfinding (amber current row, anchored on
+  // open), so this entry displaces the official one — a single seat renders
+  // its lowest-priority entry, and the official registration carries no
+  // priority (0). The component renders the official crumb fallback forms and
+  // nothing for non-subagent crumbs, so root and side windows keep exactly
+  // one title. Disabling the plugin restores the official switcher untouched.
+  ctx.slots.inject(LINEAGE_TITLE_SLOT, () => ctx.slots.register({
+    name: LINEAGE_TITLE_SLOT,
+    priority: -1,
+    locale: NS,
+  }, LineageTitle))
 
   // Settings section: the shared config form owns reads and revision-fenced
   // writes; the catalogue port adapts whichever Remote namespace this host

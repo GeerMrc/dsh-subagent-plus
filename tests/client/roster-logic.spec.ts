@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { SessionListState, SessionProjectionSnapshot, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import {
-  flattenRosterRows, foldWindow, relativeTimeText, rootSessionOf,
-  type RosterCatalogEntry, type RosterSessionId, type RosterStatuses,
-} from '../../src/client/roster-logic.js'
+    anchorScrollTop, flattenRosterRows, orderRosterRows, relativeTimeText, rootSessionOf,
+    type RosterCatalogEntry, type RosterRow, type RosterSessionId, type RosterStatuses,
+  } from '../../src/client/roster-logic.js'
 
 /** Brand lift for fixture ids: table-local strings standing in for durable session ids. */
 const sid = (id: string): RosterSessionId => id as RosterSessionId
@@ -220,29 +220,72 @@ describe('relativeTimeText (row trailing age)', () => {
   })
 })
 
-describe('foldWindow (panel fold contract)', () => {
-  const rows = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
-
-  it('shows short lists whole', () => {
-    expect(foldWindow(rows(5))).toEqual({ shown: rows(5), hidden: 0 })
-    expect(foldWindow(rows(0)).shown).toHaveLength(0)
+describe('orderRosterRows (official activity order: running first, latest first)', () => {
+  const row = (id: string, overrides: Partial<RosterRow> = {}): RosterRow => ({
+    id: sid(id),
+    parentSessionId: sid('root'),
+    mode: 'continuable',
+    label: id,
+    secondaryLabel: undefined,
+    isCurrent: false,
+    status: 'done',
+    time: 0,
+    address: { parentSessionId: sid('root'), childSessionId: sid(id), mode: 'continuable' },
+    ...overrides,
   })
 
-  it('does not fold when that would hold back fewer than two rows', () => {
-    expect(foldWindow(rows(6))).toEqual({ shown: rows(6), hidden: 0 })
+  it('puts running rows ahead of settled rows', () => {
+    const ordered = orderRosterRows([
+      row('a', { status: 'done', time: 900 }),
+      row('b', { status: 'running', time: 100 }),
+      row('c', { status: 'inactive', time: 800 }),
+    ])
+    expect(ordered.map(r => r.id)).toEqual(['b', 'a', 'c'])
   })
 
-  it('shows the first five rows and counts the rest once two or more stay hidden', () => {
-    expect(foldWindow(rows(7))).toEqual({ shown: rows(5), hidden: 2 })
-    expect(foldWindow(rows(12)).hidden).toBe(7)
+  it('sorts settled rows latest first', () => {
+    const ordered = orderRosterRows([
+      row('old', { time: 100 }),
+      row('new', { time: 900 }),
+      row('mid', { time: 500 }),
+    ])
+    expect(ordered.map(r => r.id)).toEqual(['new', 'mid', 'old'])
+  })
+
+  it('keeps walk order on equal times (stable pre-order tiebreak)', () => {
+    const ordered = orderRosterRows([row('first', { time: 500 }), row('second', { time: 500 }), row('third', { time: 500 })])
+    expect(ordered.map(r => r.id)).toEqual(['first', 'second', 'third'])
+  })
+
+  it('orders non-finite times as the oldest, mirroring the official comparator', () => {
+    const ordered = orderRosterRows([row('broken', { time: Number.NaN }), row('old', { time: 1 })])
+    expect(ordered.map(r => r.id)).toEqual(['old', 'broken'])
+  })
+
+  it('preserves the current row and its marker through the sort', () => {
+    const ordered = orderRosterRows([row('a', { time: 100 }), row('me', { time: 500, isCurrent: true })])
+    expect(ordered.find(r => r.isCurrent)?.id).toBe('me')
   })
 })
 
-describe('roster seat wiring (source assertions)', () => {
+describe('anchorScrollTop (current row at one third of the viewport)', () => {
+  it('targets the row top minus one third of the container height', () => {
+    expect(anchorScrollTop(900, 600)).toBe(700)
+    expect(anchorScrollTop(0, 300)).toBe(-100)
+  })
+
+  it('anchors deep rows by their content-box offset whatever the list length', () => {
+    expect(anchorScrollTop(100 * 28, 84)).toBe(2800 - 28)
+  })
+})
+
+describe('roster and lineage seat wiring (source assertions)', () => {
   const entry = readFileSync(join(process.cwd(), 'src', 'client', 'index.ts'), 'utf8')
   const section = readFileSync(join(process.cwd(), 'src', 'client', 'roster-section.tsx'), 'utf8')
+  const lineage = readFileSync(join(process.cwd(), 'src', 'client', 'lineage-title.tsx'), 'utf8')
+  const styles = readFileSync(join(process.cwd(), 'src', 'client', 'settings-styles.ts'), 'utf8')
 
-  it('registers the section and its count badge from the client entry behind inject dormancy', () => {
+  it('registers the roster section and its count badge from the client entry behind inject dormancy', () => {
     expect(entry).toContain('ctx.slots.inject(ROSTER_SECTION_SLOT')
     expect(entry).toContain('id: ROSTER_SECTION_ID')
     expect(entry).toContain('order: 205')
@@ -255,13 +298,45 @@ describe('roster seat wiring (source assertions)', () => {
     expect(section).toContain("ctx.get('sessions')")
     expect(section).toContain("ctx.get('uiSession.sessionStatus')")
     expect(section).toContain("data-session-panel-row")
-    expect(section).toContain("data-row-part=\"body\"")
-    expect(section).toContain("data-row-part=\"trailing\"")
-    expect(section).toContain("renderFactorySlot('conversation.session.panel.fold'")
+    expect(section).toContain('data-row-part="body"')
+    expect(section).toContain('data-row-part="trailing"')
+  })
+
+  it('orders rows like the official section and anchors the current row once per mount', () => {
+    expect(section).toContain('orderRosterRows(flattenRosterRows(')
+    expect(section).toContain('anchorScrollTop(')
+    expect(section).toContain('useLayoutEffect')
+    expect(section).toContain('anchoredRef')
+    expect(section).toContain("closest<HTMLElement>('[data-session-panel]')")
+    expect(section).not.toContain('renderFactorySlot')
+    expect(section).not.toContain('foldWindow')
+  })
+
+  it('displaces the official lineage switcher one priority below it', () => {
+    expect(entry).toContain('ctx.slots.inject(LINEAGE_TITLE_SLOT')
+    expect(entry).toContain('priority: -1')
+    expect(lineage).toContain('LINEAGE_TITLE_SLOT')
+  })
+
+  it('renders subagent crumbs in the official fallback forms and nothing for other crumbs', () => {
+    expect(lineage).toContain("origin === 'subagent'")
+    expect(lineage).toContain('if (!isSubagentCrumb) return null')
+    expect(lineage).toContain('data-dsmp-crumb="ancestor"')
+    expect(lineage).toContain('data-dsmp-crumb="current"')
+    expect(lineage).toContain('onClick={openTitle}')
+  })
+
+  it('tints the roster current row amber and restates the displaced crumb styles', () => {
+    expect(styles).toContain("[data-dsmp-roster-row][aria-current='true'] { color: var(--dsw-alias-state-warn-primary); }")
+    expect(styles).toContain("[data-slot='conversation.session.header.lineage']")
+    expect(styles).toContain("data-dsmp-crumb='current'")
+    // The switcher tree never mounts while this plugin is enabled (its only
+    // renderer was the displaced switcher), so no tree rule may remain.
+    expect(styles).not.toContain("[role='tree']")
   })
 
   it('keeps every dsh-subagent and session-controller import type-only', () => {
-    for (const line of section.split('\n')) {
+    for (const line of [...section.split('\n'), ...lineage.split('\n')]) {
       if (line.includes("from '@deepseek-ai/dsh-subagent") || line.includes("from '@deepseek-ai/dsh-api-session-controller")) {
         expect(line).toContain('import type')
       }

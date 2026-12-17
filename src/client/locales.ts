@@ -144,9 +144,6 @@ const keys = [
   'roster.time.minutes',
   'roster.time.hours',
   'roster.time.days',
-  'roster.foldMore',
-  'roster.foldLess',
-  'roster.foldName',
 ] as const
 
 export type LocaleKey = typeof keys[number]
@@ -293,9 +290,6 @@ export const zh: Record<LocaleKey, string> = {
   'roster.time.minutes': '{n}分钟前',
   'roster.time.hours': '{n}小时前',
   'roster.time.days': '{n}天前',
-  'roster.foldMore': '再显示 {n} 条',
-  'roster.foldLess': '收起',
-  'roster.foldName': '{label}（子智能体全部列表）',
 }
 
 export const en: Record<LocaleKey, string> = {
@@ -434,7 +428,4 @@ export const en: Record<LocaleKey, string> = {
   'roster.time.minutes': '{n}m ago',
   'roster.time.hours': '{n}h ago',
   'roster.time.days': '{n}d ago',
-  'roster.foldMore': 'Show {n} more',
-  'roster.foldLess': 'Show less',
-  'roster.foldName': '{label} (full subagent list)',
 }

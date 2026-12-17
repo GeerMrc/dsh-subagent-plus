@@ -9,7 +9,7 @@
 - **Capability evaluations**: export a research task to any strong model, paste the scores back — they join the ranking (one-click clear returns to the bundled snapshot)
 - **Health failover**: failed routes cool down and swap at the next step boundary; three-tier takeover (row model → remaining candidates → fallback)
 - **Route labels**: model labels carry the provider prefix in every session (e.g. `sz/Qwen3.8-27B-FP8` — the provider identity the official collapsed state never shows); the prefix tints amber in child windows, telling them from the main session at a glance
-- **Subagent roster**: the "≡" Session panel of a child window gains a "Subagents (all)" section listing the root session's every subagent (the official panel lists each session's own descendants only, so a child without children hides the section), each row opens that child's window, and the current window's row is marked
+- **Subagent roster**: the "≡" Session panel of a child window gains a "Subagents (all)" section listing the root session's every subagent (the official panel lists each session's own descendants only, so a child without children hides the section), ordered like the official section (running first, newest first), each row opening that child's window; **the current window's row tints amber and anchors at about one third of the viewport when the panel opens** (newer subagents above, earlier ones below) — no scrolling hunt in hundred-row lists; the child window's top-left title no longer opens the legacy switcher (its navigation duty moved into this roster)
 
 ## Settings and use
 

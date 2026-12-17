@@ -329,20 +329,57 @@ export const rowPopupButtonStyle = {
   cursor: 'pointer',
 } as const
 
-/* Which subagent window you are in: inside the sibling-switcher popup, the
- * row of the child you currently have open tints the plugin's amber identity
- * color, on top of the official bold "current" marker. The popup rows are
- * portaled to document.body, so this document-level rule keys on the
- * official aria contracts — the popup's `role="tree"` container
- * (SubagentHeaderLineage.tsx:709) plus the current row's `aria-current`
- * (set only on the child you have open). Scoping to the tree container keeps
- * the rule off any other treeitem the host may render; label spans inherit,
- * summary/metrics keep their own tertiary color; no hashed official class
- * names, no !important. If the host restructures the popup the tint silently
- * disappears — pure appearance, no functional loss. Injected for the page
- * lifetime by the client entry. */
+/* Page-lifetime rules, injected by the client entry. Two families:
+ *
+ * 1. Which subagent window you are in: the Session panel's roster section
+ *    (child windows) tints the row of the child you have open amber — the
+ *    plugin's identity color, the same token as the child-route model label
+ *    — on top of the official check marker. The rule keys on the roster row's
+ *    own `data-dsmp-roster-row` anchor plus the official `aria-current`, so
+ *    it reaches nothing else; label and check icon inherit the tint, the
+ *    trailing time keeps its own tertiary color.
+ *
+ * 2. The displaced lineage crumb: the lineage-title entry replaces the
+ *    official switcher trigger, and the official crumb styles live in a css
+ *    module the plugin cannot import, so these rules restate them — same
+ *    values as `ConversationRoot.module.css` `.crumb` (cursor comes from the
+ *    element: the ancestor button pointer, the current span default),
+ *    `.crumbCurrent`, and the hover fill. They scope to the seat's
+ *    `data-slot` wrapper (display: contents in the official renderer) plus
+ *    the entry's own `data-dsmp-crumb` anchor, so nothing else in the header
+ *    matches. If the host restyles its crumbs the restatement ages — pure
+ *    appearance, no functional loss. The retired sibling-switcher tree never
+ *    mounts while this plugin is enabled (its only renderer was the
+ *    displaced switcher), and when the plugin is disabled this stylesheet is
+ *    not injected at all, so no tree rule remains either way. */
 export const PAGE_STYLE_CSS = `
-[role='tree'] [role='treeitem'][aria-current='true'] { color: var(--dsw-alias-state-warn-primary); }
+[data-dsmp-roster-row][aria-current='true'] { color: var(--dsw-alias-state-warn-primary); }
+[data-slot='conversation.session.header.lineage'] [data-dsmp-crumb='ancestor'],
+[data-slot='conversation.session.header.lineage'] [data-dsmp-crumb='current'] {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-slot='conversation.session.header.lineage'] [data-dsmp-crumb='current'] {
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  cursor: default;
+}
+@media (hover: hover) {
+  [data-slot='conversation.session.header.lineage'] button[data-dsmp-crumb='ancestor']:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
 `
 
 /** Name input of a by-name mapping row (ADR 0006): the standard input face

@@ -1,10 +1,12 @@
 /**
  * Pure roster logic for the child-window Session panel section: find the
  * current session's root, flatten the root's reachable subagent descendants,
- * and derive each row's status, time, and direct-parent navigation address.
- * Mirrors the official activity projection's walk rules (pre-order, external
- * leaves, migration-required branch stops, cycle guard) so the section's
- * semantics match the official subagents section.
+ * derive each row's status, time, and direct-parent navigation address, order
+ * the rows the way the official activity section does (running first, then
+ * latest activity first), and compute the open-time anchor position of the
+ * current session's row. The walk mirrors the official activity projection's
+ * rules (pre-order, external leaves, migration-required branch stops, cycle
+ * guard) so the section's semantics match the official subagents section.
  * @module dsh-subagent-plus/client/roster-logic
  */
 import type { SessionListState, SessionProjectionMap, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -154,24 +156,31 @@ export function relativeTimeText(time: number, now: number, t: RosterTranslate):
   return t('roster.time.days', { n: Math.floor(hours / 24) })
 }
 
-/** The fold window of a section list: which rows show and how many stay hidden. */
-export interface RosterFoldWindow<T> {
-  /** Rows the section renders. */
-  readonly shown: readonly T[]
-  /** Rows held back by the fold; zero when the list does not fold. */
-  readonly hidden: number
+/**
+ * Order the roster rows the way the official activity section orders its
+ * items: running rows first, every settled row (done or inactive) by latest
+ * activity time first, ties keeping the pre-order walk. Non-finite times
+ * order as the oldest, mirroring the official comparator's total order.
+ * @param rows - the flattened roster rows in walk order.
+ * @returns the same rows in display order.
+ */
+export function orderRosterRows(rows: readonly RosterRow[]): RosterRow[] {
+  const timeOf = (row: RosterRow): number => Number.isFinite(row.time) ? row.time : Number.NEGATIVE_INFINITY
+  return [...rows].sort((left, right) => {
+    const leftRunning = left.status === 'running'
+    const rightRunning = right.status === 'running'
+    if (leftRunning !== rightRunning) return leftRunning ? -1 : 1
+    return timeOf(right) - timeOf(left)
+  })
 }
 
 /**
- * The panel's fold contract over one list: show the first five rows and fold
- * the rest, but only while folding holds back two rows or more, since the
- * control takes a row itself.
- * @param rows - the section's rows in display order.
- * @returns the rows to show and the count held back.
+ * The scrollTop that puts one row at one third of the panel viewport's
+ * height from its top, the anchor position of the current session's row.
+ * @param rowTopInContainer - the row's top relative to the container's content box, in pixels (rowRect.top − containerRect.top + container.scrollTop).
+ * @param containerHeight - the scroll container's client height.
+ * @returns the container scrollTop that anchors the row at one third from the top.
  */
-export function foldWindow<T>(rows: readonly T[]): RosterFoldWindow<T> {
-  const limit = 5
-  const hidden = rows.length - limit
-  if (hidden < 2) return { shown: rows, hidden: 0 }
-  return { shown: rows.slice(0, limit), hidden }
+export function anchorScrollTop(rowTopInContainer: number, containerHeight: number): number {
+  return rowTopInContainer - containerHeight / 3
 }

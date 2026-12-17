@@ -5,30 +5,34 @@
  * `conversation.session.panel.section.actions`. The official subagents
  * activity lists each session's own descendants, so a child without children
  * shows no subagent section at all; this entry lists the ROOT session's
- * descendants in child windows only — roots keep the official section. Both
+ * descendants in child windows only — roots keep the official section. Rows
+ * order the way the official section does (running first, latest first), the
+ * current session's row anchors at one third of the panel viewport when the
+ * panel opens, and the roster never folds — the anchor row must stay visible,
+ * and the official fold of an all-settled list would show zero rows. Both
  * registrations ride `slots.inject` dormancy: hosts that never declare the
  * seats (before v0.2.3-alpha.1) never run the callbacks, and disabling the
  * plugin removes the entries and restores the official panel untouched.
  * @module dsh-subagent-plus/client/roster-section
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 // Type-only: 'sessions' (list + refreshProjections) on the client context.
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
 // Type-only: the official section-seat declarations (SlotMap merges, owner
-// props, fold factory) plus 'uiSession.sessionStatus' and 'uiWorkspace'.
+// props) plus 'uiSession.sessionStatus' and 'uiWorkspace'.
 import type {} from '@deepseek-ai/dsh-client-ui-session-panel/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { IconCheckOutlineRegular, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime, Translate } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime, Translate } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { NS, type LocaleKey } from './locales.js'
 import {
-  flattenRosterRows, foldWindow, relativeTimeText, rootSessionOf,
+  anchorScrollTop, flattenRosterRows, orderRosterRows, relativeTimeText, rootSessionOf,
   type RosterRow, type RosterSessionId, type RosterStatuses,
 } from './roster-logic.js'
 
@@ -59,7 +63,6 @@ export interface RosterInjected {
 /** Full props of the roster section component. */
 export type RosterSectionProps =
   PropsRuntime<typeof ROSTER_SECTION_SLOT>
-  & PropsRenderFactories
   & InjectFace<RosterInjected>
   & PropsLocale<typeof NS>
 
@@ -116,9 +119,11 @@ export function rosterFace(ctx: ClientContext): RosterInjected {
 }
 
 /** One roster row, in the panel's shared row markup: the body is the action. */
-function RosterItemRow({ row, now, openChild, dismissOverlay, t }: {
+function RosterItemRow({ row, now, rowRef, openChild, dismissOverlay, t }: {
   readonly row: RosterRow
   readonly now: number
+  /** Ref onto the current session's row, for the open-time anchor. */
+  readonly rowRef: ((element: HTMLDivElement | null) => void) | undefined
   readonly openChild: RosterInjected['openChild']
   readonly dismissOverlay: () => void
   readonly t: Translate<LocaleKey>
@@ -152,7 +157,7 @@ function RosterItemRow({ row, now, openChild, dismissOverlay, t }: {
       </button>
     )
   return (
-    <div data-session-panel-row="" data-dsmp-roster-row="" aria-current={row.isCurrent ? 'true' : undefined}>
+    <div ref={row.isCurrent ? rowRef : undefined} data-session-panel-row="" data-dsmp-roster-row="" aria-current={row.isCurrent ? 'true' : undefined}>
       {body}
       <span data-row-part="trailing">
         {row.isCurrent && <IconCheckOutlineRegular size={16} aria-hidden="true" />}
@@ -165,48 +170,65 @@ function RosterItemRow({ row, now, openChild, dismissOverlay, t }: {
 /**
  * Render the root session's subagent descendants for a child window's panel:
  * the current session's root is found by parent links, its catalog flattened
- * (external leaves, migration-required branches, and cycles stop), and each
- * row opens its child window through the official address and closes the
- * overlay. Root sessions render nothing — the official subagents section
- * already lists their descendants — and a child of a root with no subagents
- * renders nothing too, which the panel hides together with the section title.
+ * (external leaves, migration-required branches, and cycles stop), the rows
+ * ordered the way the official section orders them, and each row opens its
+ * child window through the official address and closes the overlay. When the
+ * panel opens, the current session's row anchors at one third of the panel
+ * viewport — the panel aside remounts on every overlay open, so the anchor
+ * runs once per open and never again; later user scrolling is untouched.
+ * Root sessions render nothing — the official subagents section already
+ * lists their descendants — and a child of a root with no subagents renders
+ * nothing too, which the panel hides together with the section title.
  * @param props - the section seat's runtime props, the roster face, and copy.
- * @returns the roster rows with the fold control, or null outside child windows.
+ * @returns the roster rows, or null outside child windows.
  */
-export function RosterSection({ useSession, useSessions, sessionId, dismissOverlay, useStatus, openChild, prepare, renderFactorySlot, t }: RosterSectionProps): ReactNode {
+export function RosterSection({ useSession, useSessions, sessionId, dismissOverlay, useStatus, openChild, prepare, t }: RosterSectionProps): ReactNode {
   const subagent = useSession((snapshot: SessionSnapshot) => snapshot.subagent)
   const sessions = useSessions((state: SessionListState) => state)
   const statuses = useStatus((snapshot: RosterStatuses) => snapshot)
-  const [expanded, setExpanded] = useState(false)
   const isChild = subagent !== null
   const rootId = isChild ? rootSessionOf(sessions.byId, sessionId) : null
-  const rows = rootId === null
-    ? []
-    : flattenRosterRows(sessions.projectionsBySession, sessions.byId, statuses, rootId, sessionId)
+  const rows = useMemo(
+    () => rootId === null ? [] : orderRosterRows(flattenRosterRows(sessions.projectionsBySession, sessions.byId, statuses, rootId, sessionId)),
+    [rootId, sessions, statuses, sessionId],
+  )
   useEffect(() => {
     if (rootId !== null) prepare(rootId)
   }, [prepare, rootId])
+  // One anchor per mount, when the current row's element first appears: the
+  // overlay re-mounts the panel on every open, so this re-anchors each open;
+  // status flips change the rows but never re-anchor, and a user scroll after
+  // the anchor is never overridden. A current session pruned from the walk
+  // (migration-required branch) never anchors — nothing to anchor to.
+  const anchoredRef = useRef(false)
+  const currentRowRef = useRef<HTMLDivElement | null>(null)
+  const setCurrentRow = (element: HTMLDivElement | null): void => { currentRowRef.current = element }
+  const hasCurrentRow = rows.some(row => row.isCurrent)
+  useLayoutEffect(() => {
+    if (anchoredRef.current || !hasCurrentRow) return
+    const row = currentRowRef.current
+    if (row === null) return
+    const container = row.closest<HTMLElement>('[data-session-panel]')
+    if (container === null) return
+    const rowTopInContainer = row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop
+    const target = anchorScrollTop(rowTopInContainer, container.clientHeight)
+    if (Number.isFinite(target)) container.scrollTop = target
+    anchoredRef.current = true
+  }, [hasCurrentRow])
   if (rootId === null || rows.length === 0) return null
-  const window = expanded ? { shown: rows, hidden: 0 } : foldWindow(rows)
-  const foldLabel = expanded ? t('roster.foldLess') : t('roster.foldMore', { n: window.hidden })
   return (
     <div data-dsmp-roster-section="">
-      {window.shown.map(row => (
+      {rows.map(row => (
         <RosterItemRow
           key={row.id}
           row={row}
           now={Date.now()}
+          rowRef={row.isCurrent ? setCurrentRow : undefined}
           openChild={openChild}
           dismissOverlay={dismissOverlay}
           t={t}
         />
       ))}
-      {window.hidden > 0 && renderFactorySlot('conversation.session.panel.fold', {
-        expanded,
-        label: foldLabel,
-        name: t('roster.foldName', { label: foldLabel }),
-        onToggle: () => { setExpanded(value => !value) },
-      })}
     </div>
   )
 }

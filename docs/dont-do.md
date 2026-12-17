@@ -109,3 +109,10 @@
 - **接管官方表面前必核该表面的"隐藏规则"**：子窗口会话面板缺「子智能体」分区看似断代缺陷，实为官方对空活动分区**整节隐藏**（`SessionPanel.tsx:306-307`）×「分区只列当前会话自身后代」两条规则叠加——设计上"root and child conversations alike"的分区在无后代子会话上静默消失。隐藏规则不核清会把官方设计判成 bug（或反之漏判真 bug）。预防：接管/审计官方 UI 表面时，读它的**空态路径**（空数据渲染什么、隐藏什么、谁触发隐藏）与**数据键**（按会话/按工作区/按后代），两条一起定性。
 - **`PropsLocale` 的形参是命名空间 id，不是键联合**：`PropsLocale<LocaleKey>`（传键联合）条件类型逐成员判 `extends keyof LocaleNamespaceMap` 全 false，静默落 `object`——`t` 根本不进 props，组件用到 `t` 才在 typecheck 爆 TS2339；正确写法是 `PropsLocale<typeof NS>`。先例（model-label）因组件不用 `t` 而把错误形参"用绿"了，复制先例时被坑。预防：条件类型工具的形参语义靠其定义核对一次（`N extends keyof LocaleNamespaceMap & string` 问的是"你是哪个命名空间"），复制先例代码时凡涉及泛型参数先看定义，别只看它"能编译"。
 - **品牌 id（branded type）的测试夹具要过一次显式 brand-lift**：纯逻辑函数形参带 `SessionId` 品牌时，测试字面量 `'root'` 直接传参必红（string ≠ branded）；解法是夹具层一个 `sid = (id: string): SessionId => id as SessionId`（测试本域字符串代入持久 id 的显式断言，非 `as unknown`），且 `Readonly<Record<品牌,…>>` 对新鲜字面量有 excess-property 检查——夹具构建器（`held()`/`summary()`）比内联字面量省一轮全点改。
+
+## 槽位移与表面撤离审计（v0.2.0 第六轮沉淀，2026-12-18）
+
+- **槽位移审计必须核查 additive `fallback:null` 调用点，不止 fallback 替换点**：位移官方 single 槽时,同一槽在官方渲染树里可能有两类位点——替换位点（`fallback: title`,入场者全量替代官方节点）与**additive 位点**（官方节点恒渲染,槽位携带 `fallback:null` 叠加在其后,`ConversationSession.tsx:191-207` 根/侧窗 last crumb 即此类）。位移组件若在 additive 位点返回了内容,主窗口标题即双份。预防:位移组件的 null 守卫要覆盖全部派发位点;写一条"位点矩阵"测试（替换位/additive 位/非目标形态）再动位移注册。
+- **替换位点的守卫维度按派发对象取，不按所在窗口取**：用"当前窗口是否子会话"（session 标记）做守卫看似直观,但替换位点可出现在任何窗口的祖先链上（侧会话窗的面包屑链可含 subagent crumb）——窗口级守卫会让该 crumb 标题整个消失。预防:守卫读派发 owner 携带的对象标识（本案=crumb 的 `byId[id].origin`）,与官方派发条件同源同键。
+- **接管一个列表前先取证它的"排序器"再写遍历**：官方活动分区的可见顺序≠其数据源顺序（`subagentActivities` 先序 → `ActivitySection` 再分区+双排序,最新在前）——只读数据源函数会得出"创建序"错误结论,交付后用户实测才发现倒序。预防:列表表面的最终顺序由"数据源×展示层排序器"合成,取证必须跟到渲染组件的 sort/partition 代码;镜像比较器时连全序细节（非数值时间、稳定性）一起镜像。
+- **锚定/自动滚动与"展开即重挂载"的浮层天然契合,但要三防**：防重复锚（每挂载一次的 ref 守卫）、防每渲染锚（effect 键于锚元素出现而非行数组身份）、防动画期误锚（入场动画只动 opacity/translateX 才可在 useLayoutEffect 直算纵向几何;若官方动画含纵向位移,须等 `animationend`）。锚定算术抽纯函数（jsdom 无布局）。
