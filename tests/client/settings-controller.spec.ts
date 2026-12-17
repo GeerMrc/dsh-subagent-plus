@@ -325,6 +325,36 @@ describe('effort dropdown data (E-04)', () => {
     controller.dispose()
   })
 
+  it('re-runs a latched refresh when an invalidation lands mid-load (R9 C-5)', async () => {
+    const form = new FakeForm(baseConfig())
+    let loads = 0
+    let release!: (groups: { id: string; name: string; models: { id: string; name: string }[] }[]) => void
+    let gate!: Promise<{ groups: { id: string; name: string; models: { id: string; name: string }[] }[]; failureCount: number }>
+    const gatedCatalog: CatalogPort = {
+      load: () => {
+        loads += 1
+        gate = new Promise(resolve => {
+          release = groups => resolve({ groups, failureCount: 0 })
+        })
+        return gate
+      },
+    }
+    const controller = new SettingsSectionController(form, gatedCatalog)
+    controller.init() // first load hangs on the gate
+    await vi.waitFor(() => { if (loads !== 1) throw new Error('first load started') })
+    void controller.refreshCatalog() // invalidation lands mid-load: latched, not lost
+    expect(loads).toBe(1)
+    release([{ id: 'sz', name: 'Qwen-SZ', models: [{ id: 'a', name: 'a' }] }])
+    await vi.waitFor(() => { if (loads !== 2) throw new Error('trailing re-run started') })
+    release([{ id: 'hh', name: 'Qwen-HH', models: [{ id: 'b', name: 'b' }] }])
+    await vi.waitFor(() => {
+      const routes = controller.snapshot().routes
+      if (routes.length !== 1 || routes[0]?.provider !== 'hh') throw new Error('settled on latest world')
+    })
+    expect(loads).toBe(2) // one trailing re-run serves the storm, not one per event
+    controller.dispose()
+  })
+
   it('keeps a stored effort when switching to a model that still supports it, clears otherwise', async () => {
     const form = new FakeForm(baseConfig())
     const catalogWithEfforts: CatalogPort = {
