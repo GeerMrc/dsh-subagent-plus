@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.0.5 (2026-12-17) — DSH 0.3.0 宿主线适配（models-remote 断代修复）
+
+- **fix(host-adapt)!: 模型目录双通道（官方 `models-remote` 断代跟进）**
+  - **现象**：DSH 0.3.0-rc.1 宿主上设置卡报「模型目录加载失败，模型下拉暂不可用」，候选行全部
+    「当前不可用（目录中不存在）」；且旧 peer 上界 `<0.3.0` 将在 stable 0.3.0 发布当日整包拒装。
+  - **根因**：官方 v0.2.3-alpha.3 断代条目 `models-remote`——`remote.session.modelCatalog()` RPC
+    已移除，目录迁至 `remote.models.catalog()`（settings-controller `ModelController`，信封
+    `{ok, value|error}`）；插件仍调旧 RPC 必然失败 → `catalogFailed` 横幅＋空路由表。叠加
+    devDependencies 滞留 0.2.1-rc.3 线（react 18 类型面对不上宿主 React 19.3 运行面）。
+  - **修复**：① 目录加载经 `loadCatalog` 双通道——`remote.models` namespace 逐次惰性探测
+    （`ctx.get`，禁 `ctx.remote.models` 属性链：未静态 inject 会抛；禁 apply 期快照：装配顺序
+    是他包实现细节，逐次探测才能后挂自愈）优先，0.2.x 旧 RPC 结构化兜底；② 失效事件族补齐
+    `llm/models-updated`＋`credentials/record-updated`＋`credentials/reference-updated`
+    （无条件注册——`$on` 无键校验，不触发的宿主上是休眠监听）；③ 准入双声明同笔：peer
+    `@deepseek-ai/dsh-llm` 上界抬至 `<0.4.0`＋新增 `engines.dsh` 同值声明；④ devDependencies
+    全系对齐 0.3.0-rc.1 线（react 19.3 类型面、cordis 4.2.0、补 dsh-credentials 声明依赖）；
+    ⑤ typecheck 暴露面四处机械迁移（mock Agent cast / pre-step payload 必填化 /
+    ReasoningEffortId branded 类型 / 旧 RPC 结构化视图）。
+  - **预防**：宿主升线先跑官方 `docs/upgrade-guide/` 索引法（区间目录逐条对仓扫描，见
+    docs/upgrade/2026-12-17-breakage.md），再动仓；devDependencies 随宿主发版节奏对齐，滞留旧线
+    等于对着运行面永不使用的类型做校验。
+- docs(takeover): 完整接管审核档案落 docs/takeover/2026-12-17/（项目概况/功能对账/合规缺口/风险登记/审核报告（A8 独立交叉验证）/用户裁定/开发计划）；断代命中清单落 docs/upgrade/2026-12-17-breakage.md。
+
 ## v0.0.4 (2026-11-23) — Team（角色关键词 → 路由）· agent.model.select() 架构 · 默认映射安装即生效（ADR 0006-0016）
 
 - feat(team-map)!: **角色关键词子串匹配（ADR 0008）**：设置卡「Team（角色关键词 → 路由）」

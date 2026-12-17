@@ -16,4 +16,4 @@
 
 ## Compatibility
 
-DSH ≥ 0.2.2 (the `agent.model.select` channel); on earlier hosts routing stays inactive (one-time log notice).
+DSH ≥ 0.2.2 and < 0.4 (routing via the `agent.model.select` channel; DSH 0.3.x hosts are supported too — the model catalogue adapts between `remote.models` and the legacy interface); on earlier hosts routing stays inactive (one-time log notice).

@@ -1,0 +1,35 @@
+# 裁定记录(第二轮 · 2026-12-17-r2)
+
+- 对象仓 / 裁定日:`/Volumes/IPFSJK/Zcode/dsh-subagent-model-pin`(dsh-subagent-plus,第一轮验收通过后)/ 2026-12-17
+- 审核会话标识:执行 = ZCode sess_868170a5;取证 = A1 会话日志判决(独立解包解析);双路探索 = 独立 Explore ×2;交叉验证 = 独立 Agent A3(见 takeover-report §交叉验证)
+- 输入报告:`docs/takeover/2026-12-17-r2/compliance-gaps.md` + `a1-effort-forensics.md`
+- 版本号:本批定 **0.1.0**——判据:versioning §1b「适配批顺带用户可感知行为变更」行 → **minor**(徽章移除=用户可感知功能面变化;effort 修复+卡补全同批)。数值巧合声明:0.1.0 与目标宿主线无 major.minor 撞号。历史占用声明:**本仓 CHANGELOG 含归档 0.1.0 条目**(:422 `## 0.1.0 (2026-10-25)`,dev-history 归档线,:185 自注「development numbers 0.1.0–0.2.5 are archived history」——A3 核正:首轮「零命中」表述失实,系 grep 带 `v` 前缀所致)——**重号裁定:归档 0.1.0 属 2026-10-26 历史重写前的内部开发线**(archive/dev-history 分支在档),与重开仓后的 0.0.x 公开发布线无交集;npm 实查(2026-12-17)dsh-subagent-plus versions = [0.0.0-stage, 0.0.1–0.0.4],**0.1.0 从未发布**——重号可接受,公开发布线首个 0.1.0 与归档内部编号无冲突(用户计划批准追认)。
+
+| # | 裁定项 | 选项 A | 选项 B | 用户结论 | 依据 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 徽章处置(R2-G1) | 移除(官方 0.3.0 已覆盖该表面) | 瘦身 provider-only / 保留 | **A 移除** | 计划批准追认(AskUserQuestion 未答,计划文书显式默认获批生效) |
+| 2 | 五项 SPEC 级增强 | 挂账 SPEC 积压(各过 SPEC 门另立批) | 选一项入本批 | **A 挂账** | 同上;技能纪律:新能力先过 spec-brainstorm 门 |
+| 3 | 批次终点 | 止于真机验收门(发布另裁) | 一路发版 | **A 止于验收门** | 继承第一轮裁定 4 |
+| 4 | F-D provider-managed 守卫 | 维持现状降 watch item | 本批放宽守卫 | **A 降 watch** | R2-O2:0.3.0-rc.1 设置 ns 纯数字 schema,不可达;回看触发=宿主扩宽 subagent 设置 ns |
+
+## 只读纪律解除白名单
+
+- `src/index.ts`(B1:catalogueExtrasOf 缓存条件 + 步边界 effort 刷新;**仅这两处**,其余 host 半区不动)、`src/client/badge-logic.ts`(摘 badgeRoute,其余 4 函数保留)、`src/client/index.ts`(摘徽章注册块 **+ PinBadge 导入行 :28**——A3 遗漏 3)、`src/client/locales.ts`(摘 badge.aria zh/en 同笔 + **`advanced.showNoticeHelp` zh:253/en:383 文案重写**——徽章移除后转录通知成为唯一窗口内通道,A3 遗漏 4)
+- 删:`src/client/badge.tsx`、**`src/client/styles.ts` 整文件**(唯一消费者=badge.tsx,孤儿化——A3 遗漏 2;删前核对其余导出零引用)
+- `tests/load.spec.ts`(B1 桩测增补)、`tests/client/badge-logic.spec.ts`(摘徽章 6 用例,其余保留)、**`tests/manifest.spec.ts`(A3 BLK-1:版本线断言 `/^0\.0\.\d+$/` 钉死 0.0.x,0.1.0 bump 必红——随裁定 1/版本 0.1.0 同笔改为 0.1.x 线断言并同步 ADR 0004 引注)**
+- `docs/plugin-page.{zh,en}.md`(B3 重构)、`README.md`/`README.en.md`/`docs/{strategy,settings,upgrade}.md`(徽章文案波及 10 处同笔)、**`docs/e2e-manual.md`(步骤 ④⑤/:57-58 与 D10/:136 徽章校验改写——A3 遗漏 5)**(decisions/ 与 takeover/ 为冻结历史不改;dont-do.md:68「徽章」为教训比喻不改)
+- `package.json`(0.1.0 bump)+ `pnpm-lock.yaml`(如有依赖变化;本批预期零依赖变化,无则注记)
+- `CHANGELOG.md`(0.1.0 条目:effort 修复四要素 + 徽章移除理由 + 卡补全)
+- `docs/takeover/2026-12-17-r2/`、`docs/dont-do.md`(E′1)
+- **伴生(B1 修复面实测后)**:A3 注记的三处行号微漂于本目录档案回校(service.ts:79/strategy.ts:69 引注);r1 ruling-record.md:51 悬空 `-->` 装饰性缺陷**不在本批白名单**(r1 冻结件,遗留为已核实注记)
+- git 面:第一轮分支 `fix/host-0.3.0-catalog-adaptation` squash-merge → main(**仅本地,禁推送**;已过用户验收,main=installable 语义);新分支 `fix/badge-card-round2` 承载本批;**禁推 tag**
+- **未列入(仍只读)**:`cordis.patch.yml`、`src/pin.ts`/`strategy.ts`/`config.ts`/`settings.ts`/`catalog-load.ts`(第一轮已验收件;B1 仅触 index.ts 两处,strategy.ts 不改)、`src/client/settings-*.ts*`(除 locales.ts 两键)、`locale/*.json`(meta 三键不动)、`.github/workflows/`、`scripts/`
+
+## 挂账项处置
+
+- R2-O5 五项 SPEC 增强:SPEC 积压清单落 docs/strategy.md §五引注(责任方=后续 SPEC 批;回看节点=用户发起任一项的需求时)
+- K10 三项既有挂账、F-D watch item:维持,回看节点如上
+
+## 整改终态达成
+
+<!-- B9′ 完成时回填:四步证据 -->

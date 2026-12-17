@@ -22,9 +22,12 @@ interface MockModel {
   current: ReturnType<typeof vi.fn>
 }
 
-/** A fake Agent with a mock agent.model (the 0.2.2+ API surface). */
+/** A fake Agent with a mock agent.model (the 0.2.2+ API surface). The
+ *  structural view intentionally lacks the members the plugin never touches;
+ *  since the 0.3.0 Agent type grew required fields (id/inbox/status/ctx), the
+ *  double cast is the standard mock boundary between the two. */
 function mockAgent(view: AgentLike & { model?: MockModel }): Agent {
-  return view as Agent
+  return view as unknown as Agent
 }
 
 function makeModel(currentRoute?: { provider: string; model: string; reasoningEffort?: string }): MockModel {
@@ -73,8 +76,8 @@ function dispatch(ctx: Context, agent: Agent): Promise<LlmCallConfig> {
   return ctx.waterfall('agent/request', { agent, turn: 1, step: 1, signal: new AbortController().signal }, async () => ({ ...seed }))
 }
 
-function dispatchPreStep(ctx: Context, agent: Agent, modelSelection?: { provider: string; model: string; reasoningEffort?: string }): Promise<PreStepDecision> {
-  return ctx.waterfall('agent/pre-step', { agent, messages: [], turn: 1, step: 2, signal: new AbortController().signal, ...(modelSelection ? { modelSelection } : {}) }, async () => ({ kind: 'enter', messages: [] }))
+function dispatchPreStep(ctx: Context, agent: Agent, modelSelection: { provider: string; model: string; reasoningEffort?: ReasoningEffortId }): Promise<PreStepDecision> {
+  return ctx.waterfall('agent/pre-step', { agent, messages: [], turn: 1, step: 2, signal: new AbortController().signal, modelSelection }, async () => ({ kind: 'enter', messages: [] }))
 }
 
 function dispatchFailure(ctx: Context, agent: Agent, provider: string, code: string, status?: number): Promise<unknown> {

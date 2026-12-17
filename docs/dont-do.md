@@ -89,3 +89,12 @@
 ## 客户端/宿主边界（v0.0.4 轮沉淀，2026-11-11 桌面启动崩溃 P0）
 
 - **客户端半边禁止值导入 `src/config.js`**：config.js 顶部 `import z from '@deepseek-ai/schemastery'`——桌面 client-modules 加载器的模块表里没有它（构建期宿主外部件），值导入会把 require 拖进 client bundle → **整个 web boot 拒活**（v0.0.4 测试包实测崩溃，弹窗 "require(\"@deepseek-ai/schemastery\") missed the module table"）。**类型导入（`import type`）编译即擦除，安全**。宿主/客户端共享常量必须放 `strategy.js`/`pin.js` 这类零宿主依赖模块（`MAX_NAME_MAP_ENTRIES` 先例）。机械守卫：`tests/client-boundary.spec.ts` 双扫源码值导入＋成品 bundle 字符串。教训链：单测在 node 环境能解析 node_modules 故全绿——**此类边界只有真实桌面/隔离 E2E 能暴露，人工实测门不可省**。
+
+## 宿主升线适配（v0.0.5 适配轮沉淀，2026-12-17）
+
+- **跨线断代先跑官方 upgrade-guide 索引法，再动仓**：0.3.0-rc.1 宿主上设置卡「模型目录加载失败」横幅＋候选全「目录中不存在」，看似运行时故障，实为官方 v0.2.3-alpha.3 断代条目 `models-remote`（`remote.session.modelCatalog` 移除 → `remote.models.catalog`）——凭报错猜会去查网络/凭据，索引法 10 分钟定位正本。区间目录（`docs/upgrade-guide/`）逐条对仓扫描后断代面收敛为 P0×3+P1×1，host 路由引擎零改动。预防：宿主升线是流程事件不是调试事件，先取 `docs/upgrade-guide/` 区间清单落 `docs/upgrade/<日期>-breakage.md` 三列表（条目/命中面/处置）再改代码；npm 线超前 git tag 时用 `npm pack @deepseek-ai/dsh@<目标线>` 解包取正本。
+- **devDependencies 宿主线滞留 = 类型面盲飞**：devDeps 钉 0.2.1-rc.3 时 typecheck 全绿——但那是对着运行面永不使用的类型做校验（宿主 React 19.3 运行、react 18 类型；`remote.session.modelCatalog` 类型在旧包里"健在"而运行时已移除）。真实断裂只在新 devDeps 的 typecheck 下暴露（4 处机械迁移面）。预防：宿主升线适配清单里 devDeps 对齐是**先行步**不是收尾步——先对齐再 typecheck，让类型面替你找断代。
+- **Remote 子命名空间的三种接法各有前提**：静态 inject `'remote.models'`（官方消费者形态，随宿主同船可硬依赖）/ 惰性 `ctx.get('remote.models')`（宽面双通道插件唯一合法形态——静态注入在命名空间不存在的旧宿主上会让**整个 client 半区等待永不激活**）/ `ctx.remote.models` 属性链（未静态 inject 必抛 `cannot get property … without inject`，禁写）。且惰性探测必须**每次调用内执行**而非 apply() 期快照——命名空间装配顺序（settingsControllerRemote 先挂或后挂）是他包实现细节，快照会把顺序耦合进插件。预防：跨线双通道的 feature-detect 一律落独立模块（catalog-load.ts 形态）＋port 级测试锁「后挂自愈」用例。
+- **`$on` 无键校验 ≠ 事件键可随便写**：失效事件注册"仅在新通道检出时"看似防御，实则 `$on` 对未声明键只是挂一个**永不触发的死监听**（0.2.x 宿主上无害），反而丢了旧宿主上 credentials/* 的刷新平价——事件注册面按**语义**无条件注册，类型面靠声明依赖（dsh-credentials 提供事件声明）保编译期合法，而非运行期设防。
+- **桌面 `desktop` profile 由 Electron 独占管理，CLI 不可 dump**：`dsh --profile desktop --dump-config` 拒答（`error: profile "desktop" is managed exclusively by the Electron application`），沙箱规程的组合断言在桌面上不可用——桌面组合面验证只能在 Electron 应用内完成（重启后 GUI 实测）；沙箱断言用独立 home 组合 web 模板 profile 替代（`--from-default-profile web`）。且运行中的桌面应用不热重载组合：`plugin add` 换包后**必须重启应用**才装载新版本。
+- **本地 pnpm 11 系跑不起来的第一怀疑是 shell Node 版本**：`ERR_UNKNOWN_BUILTIN_MODULE (node:sqlite)` = Node < 22.13（pnpm 11 依赖内建模块）——不是仓的问题也不是 pnpm 的问题；宿主内嵌 node（`/Applications/DeepSeek Harness.app/.../dependencies/node/bin/node`，v24.22.3）PATH 前插即可，勿动仓。

@@ -6,7 +6,9 @@
  *
  * `inject` names the client services this entry binds: `slots` + `locale`
  * seat the badge and the section, `remote`/`remote.session` carry the model
- * catalogue, and `configForms` (provided by the settings shell) carries the
+ * catalogue (`remote.models` is reached lazily per call — a static inject
+ * would stall this whole half on 0.2.x hosts where the namespace does not
+ * exist), and `configForms` (provided by the settings shell) carries the
  * revision-fenced reads and writes of this plugin's namespace. A composition
  * without them cannot start this entry and the web boot fails loud — the
  * client half therefore requires a web-app-class composition.
@@ -22,7 +24,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 // Type-only: the `ctx.remote` / `ctx.remote.session` faces (model catalogue).
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { PinConfig } from '../config.js'
-import type { CatalogGroup } from './settings-controller.js'
+import { loadCatalog, type ModelCatalogResult, type ModelsCatalogResult } from './catalog-load.js'
 import { PinBadge } from './badge.tsx'
 import { en, NS, zh } from './locales.ts'
 import { OfficialLimitsController, type OfficialLimitsValue } from './official-surfaces.ts'
@@ -33,16 +35,6 @@ import { PAGE_STYLE_CSS } from './settings-styles.ts'
 
 /** Client services this bundle binds. */
 export const inject = ['slots', 'locale', 'remote', 'remote.session', 'configForms']
-
-/** Structural view of the `remote.session.modelCatalog` result; the group
- *  shape is the shared {@link CatalogGroup} so the wire type lives once. */
-interface ModelCatalogResult {
-  ok: boolean
-  value?: {
-    groups: CatalogGroup[]
-    failures?: unknown[]
-  }
-}
 
 /** Narrow the shared config form to the controller's port shape (one boundary cast onto the host's op type). */
 function asFormPort(form: { getSnapshot(): { status: string; value?: unknown; revision?: number }; subscribe(listener: () => void): () => void; mutate(ops: readonly never[], expectedRevision?: number): Promise<boolean> }): SettingsFormPort {
@@ -81,16 +73,21 @@ export function apply(ctx: Context): void {
   }, PinBadge))
 
   // Settings section: the shared config form owns reads and revision-fenced
-  // writes; the catalogue port adapts `remote.session.modelCatalog`.
+  // writes; the catalogue port adapts whichever Remote namespace this host
+  // serves (`remote.models` on 0.3.0+, `remote.session.modelCatalog` earlier).
+  // The models namespace is probed through ctx.get inside every load: a static
+  // inject would stall this whole half on 0.2.x hosts, and a property chain
+  // (`ctx.remote.models`) would throw without that inject — both ruled out in
+  // the 2026-12-17 takeover review.
   const form = asFormPort(ctx.configForms.get<PinConfig>(NS))
   const catalog: CatalogPort = {
-    load: async () => {
-      // Narrow the untyped RPC result to the shared wire view once, here at
-      // the only call site.
-      const result = await ctx.remote.session.modelCatalog() as ModelCatalogResult
-      if (!result.ok || result.value === undefined) throw new Error('model catalogue unavailable')
-      return { groups: result.value.groups, failureCount: result.value.failures?.length ?? 0 }
-    },
+    load: () => loadCatalog({
+      getModels: () => ctx.get('remote.models') as { catalog(): Promise<ModelsCatalogResult> } | undefined,
+      // The 0.2.x wire view and the 0.3.0+ namespace type face intentionally
+      // share no members (the RPC was removed upstream), so the boundary cast
+      // goes through unknown once, here at the only legacy call site.
+      loadLegacy: () => (ctx.remote.session as unknown as { modelCatalog?: () => Promise<ModelCatalogResult> }).modelCatalog?.(),
+    }),
   }
   const controller = new SettingsSectionController(form, catalog)
   // Takeover surface (ADR 0003): the runtime-limits namespace is absorbed
@@ -106,8 +103,15 @@ export function apply(ctx: Context): void {
   ])
   ctx.effect(() => () => { controller.dispose(); limits.dispose(); save.dispose() }, 'dsh-subagent-plus: settings form subscriptions')
   // The catalogue is not part of the settings document: adapters come and go,
-  // and a commit elsewhere can change which routes exist.
+  // and a commit elsewhere can change which routes exist. The three additional
+  // invalidations are registered unconditionally: `$on` does not validate event
+  // keys, so on hosts that never emit them they stay dormant listeners, while
+  // `llm/models-updated` and the credentials pair keep catalogues fresh where
+  // they do fire (model lists and provider credentials both change routes).
   ctx.effect(() => ctx.remote.$on('llm/adapters-updated', () => { void controller.refreshCatalog() }), 'dsh-subagent-plus: adapter invalidations')
+  ctx.effect(() => ctx.remote.$on('llm/models-updated', () => { void controller.refreshCatalog() }), 'dsh-subagent-plus: model-list invalidations')
+  ctx.effect(() => ctx.remote.$on('credentials/record-updated', () => { void controller.refreshCatalog() }), 'dsh-subagent-plus: credential record invalidations')
+  ctx.effect(() => ctx.remote.$on('credentials/reference-updated', () => { void controller.refreshCatalog() }), 'dsh-subagent-plus: credential reference invalidations')
   ctx.effect(() => ctx.remote.$on('settings/document-updated', () => { void controller.refreshCatalog() }), 'dsh-subagent-plus: settings invalidations')
   ctx.effect(() => ctx.on('connection/reset', () => { void controller.refreshCatalog() }), 'dsh-subagent-plus: connection generation')
   // The section stays mounted only while the host serves this namespace. The
