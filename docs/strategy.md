@@ -71,7 +71,7 @@ pinForkChildren 出路）。空表＝休眠（ADR 0014→0016：默认映射开�
 
 ## 四、可观测性
 
-- 子 Agent 的**实际**路由由官方模型选择器显示（宿主 v0.2.3-alpha.3 起读子代理自身 `modelSelection` 投影；0.3.0 已验收），分配与 failover 自动跟随，无需客户端改动。子会话触发位的模型标签经官方 `conversation.input.model.label` 槽接管为琥珀色 `provider/model`（v0.1.0 起——辨识窗口归属；主会话与下拉行保持官方默认外观）。
+- 子 Agent 的**实际**路由由官方模型选择器显示（宿主 v0.2.3-alpha.3 起读子代理自身 `modelSelection` 投影；0.3.0 已验收），分配与 failover 自动跟随，无需客户端改动。模型标签经官方 `conversation.input.model.label` 槽接管：折叠标签与根菜单当前值行（全会话）带 `provider/model` 前缀、子会话触发位呈琥珀色（v0.1.0 起——辨识窗口归属；下拉选项行保持官方默认外观，分组标题已示供应商）。
 - 转录提示（**中英双语单行**，以折叠的上下文注入行呈现）：策略指派 `[模型指派 model assigned: …（策略：轮询｜strategy: round-robin）— dsh-subagent-plus]`；钉定 `[模型钉定 model pinned: …]`；角色映射 `[按角色指派 model assigned by keyword: …]`；无可用候选 `[模型兜底 model fallback: …]`。路由失效后：策略链 `[模型切换 model reassigned: sz/… 冷却中（RATE_LIMIT），本子智能体继续使用 hh/…｜…]`；钉定 `[模型钉定兜底 …]`；角色映射 `[按角色接管 …]`（候选接管）或 `[按角色兜底 …]`。路由未注册且无接管、无兜底时 `[模型钉定跳过 …]`／`[按角色跳过 …]`（仍运行该路由，预期响亮失败）。同一子 Agent 对同一路由只提示一次，换到别的路由再提示。
 - Host 日志（`dsh-subagent-plus: …` 前缀）：`selected route "hh/…" for child agent at creation (ADR 0010)`、`selected route "…" for "<角色名>" at inbox/claimed (ADR 0012)`、`route "sz/…" failed (RATE_LIMIT); cooling down for 120000ms`、`provider "sz" failed (INVALID_CREDENTIAL); every route of it cools down for …ms`、`step-boundary route swap to "hh/…" for the next step (ADR 0010 d3)`。
 - 转录 notice 的两个边角：同一步内连续多次重试触发多次 failover（A→B→C）时，转录只报告最后一跳（中间跳见 Host 日志）；子 Agent 最后一步之后才发生的 failover 不会落转录 notice（Host 日志仍在）。

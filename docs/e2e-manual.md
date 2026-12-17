@@ -54,7 +54,7 @@ pnpm dsh --profile pin-test --patch apps/web/tests/pin-browse-picker.overlay.yml
 | ① | 子会话 `request/header` = 钉定路由（非主窗口模型） | 解压 `~/.dsh/sessions/<临时工作区slug>/<子id>/session.v4.jsonl.zstd`（zstd -dc + jq） |
 | ② | 每个子会话恰 1 条双语言钉定提示 `[模型钉定 model pinned: …]` 消息 | 同上 grep `model pinned`（双语文案子串） |
 | ③ | 主会话路由 = agent-default-model，不受影响 | 同上查主 session 目录 |
-| ④ | 子窗口官方模型选择器显示子代理实际路由；触发位模型标签呈**琥珀色** `provider/model`（v0.1.0 起 `conversation.input.model.label` 槽接管；主会话标签保持官方常规外观） | DOM 快照搜 `data-dsmp-child-route` / 截图留档 |
+| ④ | 子窗口官方模型选择器显示子代理实际路由；触发位模型标签呈**琥珀色** `provider/model`；主/子会话的触发位与根菜单当前值行均带标准色 `provider/` 前缀（v0.1.0 起 `conversation.input.model.label` 槽接管；下拉选项行保持官方默认） | DOM 快照搜 `data-dsmp-child-route`/`data-dsmp-provider` / 截图留档 |
 | ⑤ | 主窗口模型选择器正常 | 快照 |
 | ⑥ | 空配置轮：插件 provider/model/清单全部留空后重启派 1 子 Agent（「不指派、继承主会话模型」对照组） | 改 patch 后重启 |
 

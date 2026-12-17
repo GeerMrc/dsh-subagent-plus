@@ -40,3 +40,9 @@
 4. **工作树干净**:9efabba 后 `git status --short` 净;本批零依赖变化(pnpm-lock.yaml 未动,注记)。
 
 待 Gate B′ 独立审核(B7)复核后进沙箱。
+
+## 追记:第三/四轮验收反馈裁定(2026-12-17,用户消息明示获批)
+
+- **裁定 R3-1(琥珀辨识回归,官方扩展点形态)**:用户验收指出徽章退役后子/主窗口失去视觉区分——批准经官方 `conversation.input.model.label` 槽接管(子会话触发位琥珀 `provider/model`,主会话/下拉行复刻官方默认),折入未发布 0.1.0;commit `bfcced7`+`906d0bc`。
+- **裁定 R4-1(前缀全表面统一)**:用户第四轮消息明示「统一完整引入前缀实现(主/子会话),橙色仅子 Agent 页」——批准 `labelPlan` 矩阵:trigger/menu(全会话)标准色 `provider/` 前缀、子会话 trigger 琥珀、option 行保持官方默认;折入同一未发布 0.1.0。
+- **审计结论 R4-2(官方 Session 面板迁移,零整改)**:截图所示「≡」浮层面板为官方 v0.2.3-alpha.3 `session-panel-entries` 断代(头部条目迁入 Session 面板)+ v0.2.3-alpha.4 `session-panel-activities-api` 定形——插件无任何面板域挂接;唯一交叉面(切换器弹窗琥珀行染色 `PAGE_STYLE_CSS`)经 0.3.0-rc.1 源核仍在(`SubagentCatalog.tsx:670` tree/`:351` aria-current),用户截图 2 橙行为实证。无需整改,记录在案。

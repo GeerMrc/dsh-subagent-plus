@@ -1,17 +1,16 @@
 /**
- * Amber child-route label on the official model seat: registers the
+ * Provider-qualified labels on the official model seat: registers the
  * `conversation.input.model.label` slot (single, session-scope, inline —
  * declared by `dsh-client-ui-model-selection`, rendered by `ModelSelect`'s
- * `renderModelLabel` with an official-default fallback) so a delegated
- * session's input bar shows the provider-qualified route in the plugin's
- * amber identity color. Main sessions and the child's dropdown rows
- * replicate the official default (badge before the name on the trigger,
- * after it in menus) — the seat has no null-fallback, a registered single
- * contributor renders for every session it serves.
- *
- * This is the wayfinding the retired input-bar badge carried (0.1.0): on
- * host v0.2.3-alpha.3+ the official selector already shows the child's
- * route, so the amber tint is the only information this adds.
+ * `renderModelLabel` with an official-default fallback). The collapsed
+ * trigger and the root-menu current-value rows (every session) carry a small
+ * provider prefix (`sz/Qwen3.8-27B-FP8`); a delegated session's trigger is
+ * the amber child-identity form of the same route (the wayfinding the
+ * retired input-bar badge carried — the official collapsed state never
+ * names the provider). Dropdown option rows keep the official catalog look
+ * (provider identity is visible there as group headings) — the seat has no
+ * null-fallback, a registered single contributor renders for every session
+ * it serves.
  * @module dsh-subagent-plus/client/model-label
  */
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -65,17 +64,27 @@ export const MODEL_LABEL_SLOT = 'conversation.input.model.label'
 export type ModelLabelProps = PropsRuntime<typeof MODEL_LABEL_SLOT> & PropsLocale<LocaleKey> & ModelLabelOwnerView
 
 /**
- * Whether this label render takes the amber child-route form: delegated
- * sessions on the collapsed trigger only — the dropdown rows keep the
- * official catalog look (provider identity is visible there as group
- * headings) and main sessions keep the official default outright.
+ * Which label treatment one render takes, by session kind and seat placement:
+ * a delegated session's collapsed trigger is the amber child-identity form;
+ * the trigger and the root-menu current-value rows (every session) carry the
+ * provider prefix; the dropdown option rows keep the official catalog look
+ * (provider identity is visible there as group headings).
  * @param subagent - the session snapshot's `subagent` marker; `null` on a
  *  top-level session.
  * @param placement - where the seat renders this label.
- * @returns whether to tint the label amber with the provider-qualified route.
+ * @returns the treatment for this render.
  */
+export function labelPlan(subagent: object | null | undefined, placement: ModelLabelOwnerView['placement']): { tinted: boolean; prefixed: boolean } {
+  const isChild = subagent !== null && subagent !== undefined
+  return {
+    tinted: isChild && placement === 'trigger',
+    prefixed: placement === 'trigger' || placement === 'menu',
+  }
+}
+
+/** Back-compat thin alias over {@link labelPlan} for the amber decision. */
 export function childTintedLabel(subagent: object | null | undefined, placement: ModelLabelOwnerView['placement']): boolean {
-  return subagent !== null && subagent !== undefined && placement === 'trigger'
+  return labelPlan(subagent, placement).tinted
 }
 
 /**
@@ -93,19 +102,23 @@ export function resolveBadgeText(text: ModelBadgeView['text']): string {
 const childRouteStyle = { color: 'var(--dsw-alias-state-warn-primary)' } as const
 
 /** One label render for the model seat: the amber provider-qualified route
- *  on a child's trigger, the official default everywhere else. */
+ *  on a child's trigger; the official default with a small provider prefix
+ *  on the trigger and root-menu current-value rows (every session); the
+ *  plain official default on the dropdown option rows. */
 export function ModelLabel({ useSession, provider, model, placement }: ModelLabelProps) {
   const subagent = useSession((snapshot: SessionSnapshot) => snapshot.subagent)
-  if (childTintedLabel(subagent, placement)) {
+  const plan = labelPlan(subagent, placement)
+  if (plan.tinted) {
     const label = `${provider.id}/${model.id}`
     return <span data-dsmp-child-route style={childRouteStyle} title={label}>{label}</span>
   }
   // Official default replication (ModelSelect's renderModelLabel fallback):
   // the badge Tag precedes the name on the trigger, follows it in menus.
   const badge = model.badge
-  if (badge === undefined) return model.name
+  const name = <>{plan.prefixed ? <span data-dsmp-provider title={provider.name}>{`${provider.id}/`}</span> : null}{model.name}</>
+  if (badge === undefined) return name
   const badgeTag = <Tag tone={badge.tone}>{resolveBadgeText(badge.text)}</Tag>
   return placement === 'trigger'
-    ? <>{badgeTag}{' '}{model.name}</>
-    : <>{model.name}{' '}{badgeTag}</>
+    ? <>{badgeTag}{' '}{name}</>
+    : <>{name}{' '}{badgeTag}</>
 }
