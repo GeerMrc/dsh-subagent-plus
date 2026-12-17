@@ -15,7 +15,7 @@
  * plugin removes the entries and restores the official panel untouched.
  * @module dsh-subagent-plus/client/roster-section
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 // Type-only: 'sessions' (list + refreshProjections) on the client context.
@@ -32,7 +32,7 @@ import { IconCheckOutlineRegular, StateDot } from '@deepseek-ai/dsh-client-ui-pr
 import type { HostObservable, InjectFace, PropsLocale, PropsRuntime, Translate } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { NS, type LocaleKey } from './locales.js'
 import {
-  anchorScrollTop, flattenRosterRows, orderRosterRows, relativeTimeText, rootSessionOf,
+  anchorScrollTop, flattenRosterRows, orderRosterRows, relativeTimeText, rosterTickMs, rootSessionOf,
   type RosterRow, type RosterSessionId, type RosterStatuses,
 } from './roster-logic.js'
 
@@ -215,6 +215,21 @@ export function RosterSection({ useSession, useSessions, sessionId, dismissOverl
     if (Number.isFinite(target)) container.scrollTop = target
     anchoredRef.current = true
   }, [hasCurrentRow])
+  // The roster's clock, mirroring the official activity section (which clocks
+  // running rows every second, settled rows every 30s, nothing at 0): the
+  // ages were frozen at each render's Date.now(), so a docked panel's rows
+  // aged only on unrelated re-renders. The state starts at mount and the
+  // effect re-arms on tick changes, sets `now` immediately (an idle tab's
+  // stale render turns honest the moment the effect runs), and cleans its
+  // interval up.
+  const [now, setNow] = useState((): number => Date.now())
+  const tickMs = rosterTickMs(rows)
+  useEffect(() => {
+    if (tickMs === 0) return
+    setNow(Date.now())
+    const timer = setInterval(() => { setNow(Date.now()) }, tickMs)
+    return () => { clearInterval(timer) }
+  }, [tickMs])
   if (rootId === null || rows.length === 0) return null
   return (
     <div data-dsmp-roster-section="">
@@ -222,7 +237,7 @@ export function RosterSection({ useSession, useSessions, sessionId, dismissOverl
         <RosterItemRow
           key={row.id}
           row={row}
-          now={Date.now()}
+          now={now}
           rowRef={row.isCurrent ? setCurrentRow : undefined}
           openChild={openChild}
           dismissOverlay={dismissOverlay}

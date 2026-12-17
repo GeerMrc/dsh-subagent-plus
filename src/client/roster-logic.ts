@@ -189,3 +189,16 @@ export function orderRosterRows(rows: readonly RosterRow[]): RosterRow[] {
 export function anchorScrollTop(rowTopInContainer: number, containerHeight: number): number {
   return rowTopInContainer - containerHeight / 3
 }
+
+/**
+ * The roster's clock period, mirroring the official activity section: a
+ * running row's age moves visibly every second; with every row settled the
+ * coarse relative ages only need the 30-second tick; an empty roster clocks
+ * off. 0 means no timer — the official's else-branch for nothing shown.
+ * @param rows - the rows the section shows.
+ * @returns the tick period in milliseconds (1s running / 30s settled / 0 none).
+ */
+export function rosterTickMs(rows: readonly Pick<RosterRow, 'status'>[]): number {
+  if (rows.some(row => row.status === 'running')) return 1_000
+  return rows.length > 0 ? 30_000 : 0
+}

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { SessionListState, SessionProjectionSnapshot, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import {
-    anchorScrollTop, flattenRosterRows, orderRosterRows, relativeTimeText, rootSessionOf,
+    anchorScrollTop, flattenRosterRows, orderRosterRows, relativeTimeText, rosterTickMs, rootSessionOf,
     type RosterCatalogEntry, type RosterRow, type RosterSessionId, type RosterStatuses,
   } from '../../src/client/roster-logic.js'
 
@@ -296,6 +296,33 @@ describe('anchorScrollTop (current row at one third of the viewport)', () => {
 
   it('anchors deep rows by their content-box offset whatever the list length', () => {
     expect(anchorScrollTop(100 * 28, 84)).toBe(2800 - 28)
+  })
+})
+
+describe('rosterTickMs (the roster clock, official three-state — R9 C-4)', () => {
+  it('clocks any running row every second', () => {
+    expect(rosterTickMs([{ status: 'running' }])).toBe(1_000)
+    expect(rosterTickMs([{ status: 'done' }, { status: 'running' }, { status: 'inactive' }])).toBe(1_000)
+  })
+
+  it('clocks an all-settled roster at the official 30s relative tick', () => {
+    expect(rosterTickMs([{ status: 'done' }])).toBe(30_000)
+    expect(rosterTickMs([{ status: 'done' }, { status: 'inactive' }])).toBe(30_000)
+    expect(rosterTickMs([{ status: 'inactive' }])).toBe(30_000)
+  })
+
+  it('clocks an empty roster off', () => {
+    expect(rosterTickMs([])).toBe(0)
+  })
+
+  it('wires the tick into the section and stops freezing now at render', () => {
+    const section = readFileSync(join(process.cwd(), 'src', 'client', 'roster-section.tsx'), 'utf8')
+    expect(section, 'ages were frozen at render before the clock').not.toContain('now={Date.now()}')
+    expect(section).toContain('const [now, setNow] = useState((): number => Date.now())')
+    expect(section).toContain('const tickMs = rosterTickMs(rows)')
+    expect(section).toContain('setInterval(() => { setNow(Date.now()) }, tickMs)')
+    expect(section).toContain('return () => { clearInterval(timer) }')
+    expect(section).toContain('now={now}')
   })
 })
 
