@@ -329,7 +329,7 @@ export const rowPopupButtonStyle = {
   cursor: 'pointer',
 } as const
 
-/* Page-lifetime rules, injected by the client entry. Two families:
+/* Page-lifetime rules, injected by the client entry. Three families:
  *
  * 1. Which subagent window you are in: the Session panel's roster section
  *    (child windows) tints the row of the child you have open amber — the
@@ -339,7 +339,15 @@ export const rowPopupButtonStyle = {
  *    it reaches nothing else; label and check icon inherit the tint, the
  *    trailing time keeps its own tertiary color.
  *
- * 2. The displaced lineage crumb: the lineage-title entry replaces the
+ * 2. The roster's section-title count: the official actions-slot idiom (the
+ *    forge change-requests count and the panel's own fold control, whose
+ *    css names it "the type of the counts beside the section titles") —
+ *    12px tertiary tabular text. The 16px pill badge beside activity
+ *    section titles is activity-kind-only in the panel's markup, not
+ *    reachable by a slot section. While the reader hovers a movable title
+ *    row the drag handle covers the count — seat semantics, not this rule.
+ *
+ * 3. The displaced lineage crumb: the lineage-title entry replaces the
  *    official switcher trigger, and the official crumb styles live in a css
  *    module the plugin cannot import, so these rules restate them — same
  *    values as `ConversationRoot.module.css` `.crumb` (cursor comes from the
@@ -354,6 +362,7 @@ export const rowPopupButtonStyle = {
  *    not injected at all, so no tree rule remains either way. */
 export const PAGE_STYLE_CSS = `
 [data-dsmp-roster-row][aria-current='true'] { color: var(--dsw-alias-state-warn-primary); }
+[data-dsmp-roster-count] { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxs-12); font-variant-numeric: tabular-nums; }
 [data-slot='conversation.session.header.lineage'] [data-dsmp-crumb='ancestor'],
 [data-slot='conversation.session.header.lineage'] [data-dsmp-crumb='current'] {
   display: inline-block;

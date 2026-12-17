@@ -326,8 +326,11 @@ describe('roster and lineage seat wiring (source assertions)', () => {
     expect(lineage).toContain('onClick={openTitle}')
   })
 
-  it('tints the roster current row amber and restates the displaced crumb styles', () => {
+  it('tints the roster current row amber, styles the title count by the official slot idiom, and restates the displaced crumb styles', () => {
     expect(styles).toContain("[data-dsmp-roster-row][aria-current='true'] { color: var(--dsw-alias-state-warn-primary); }")
+    // The forge change-requests count and the panel's own fold control carry
+    // this exact triple; the 16px activity pill is activity-kind-only.
+    expect(styles).toContain("[data-dsmp-roster-count] { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxs-12); font-variant-numeric: tabular-nums; }")
     expect(styles).toContain("[data-slot='conversation.session.header.lineage']")
     expect(styles).toContain("data-dsmp-crumb='current'")
     // The switcher tree never mounts while this plugin is enabled (its only

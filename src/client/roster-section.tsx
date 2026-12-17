@@ -1,7 +1,7 @@
 /**
  * The plugin's child-window roster on the official Session panel: a
  * `conversation.session.panel.section` entry (list kind — several entries
- * stack, Environment first) plus the section title's count badge on
+ * stack, Environment first) plus the section title's count on
  * `conversation.session.panel.section.actions`. The official subagents
  * activity lists each session's own descendants, so a child without children
  * shows no subagent section at all; this entry lists the ROOT session's
@@ -36,7 +36,7 @@ import {
   type RosterRow, type RosterSessionId, type RosterStatuses,
 } from './roster-logic.js'
 
-/** The section's registration id, which also keys its title count badge. */
+/** The section's registration id, which also keys its title count. */
 export const ROSTER_SECTION_ID = 'subagent-plus.roster'
 /** The official multi-contributor section seat the roster registers on. */
 export const ROSTER_SECTION_SLOT = 'conversation.session.panel.section'
@@ -66,7 +66,7 @@ export type RosterSectionProps =
   & InjectFace<RosterInjected>
   & PropsLocale<typeof NS>
 
-/** Full props of the section title's count badge. */
+/** Full props of the section title's count. */
 export type RosterSectionCountProps =
   PropsRuntime<typeof ROSTER_SECTION_ACTIONS_SLOT>
   & PropsLocale<typeof NS>
@@ -235,9 +235,9 @@ export function RosterSection({ useSession, useSessions, sessionId, dismissOverl
 
 /**
  * Render the section title's descendant count, mirroring the official
- * activity badge: absent on root sessions (the official section owns them)
+ * activity count: absent on root sessions (the official section owns them)
  * and when the root has no subagents. Statuses do not change the count, so
- * the badge needs only the list state.
+ * the component needs only the list state.
  * @param props - the keyed seat's runtime props.
  * @returns the count, or null outside child windows or without subagents.
  */
