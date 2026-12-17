@@ -180,6 +180,26 @@ describe('flattenRosterRows (official walk semantics)', () => {
     expect(rows.map(row => row.time)).toEqual([800, 700, 1_000])
   })
 
+  it('splits done time from inactive time: plain updatedAt for done, the createdAt floor only for inactive', () => {
+    const byId = {
+      root: summary({ id: 'root' }),
+      // A done row without a durable turn end: official semantics keep the
+      // plain update stamp — never raised to the creation time.
+      doneBare: summary({
+        id: 'doneBare', parentId: 'root', origin: 'subagent', updatedAt: 200,
+        projectionValues: { subagentTiming: { settledMs: 5, lastTurnCompleted: true } },
+      }),
+      // The same stamps, but inactive: the createdAt floor still applies.
+      idle: summary({ id: 'idle', parentId: 'root', origin: 'subagent', updatedAt: 200 }),
+    }
+    const rows = flattenRosterRows(
+      held({ root: catalog([child('doneBare', 'D'), child('idle', 'I')]) }),
+      byId, noStatuses, sid('root'), sid('root'),
+    )
+    expect(rows.map(row => row.status)).toEqual(['done', 'inactive'])
+    expect(rows.map(row => row.time)).toEqual([200, 1_000])
+  })
+
   it('prefers the catalog label, falls back to the durable title, then the name', () => {
     const byId = {
       root: summary({ id: 'root' }),

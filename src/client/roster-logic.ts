@@ -112,9 +112,14 @@ export function flattenRosterRows(
       const timing = external ? undefined : summary?.projectionValues?.subagentTiming
       const completed = !external && lastTurnCompleted(summary)
       const status: RosterRowStatus = running ? 'running' : completed ? 'done' : 'inactive'
+      // Mirrors the official time split (SubagentCatalog.tsx): a done row keeps
+      // the durable turn end when present, else the plain update stamp —
+      // only inactive rows fall back to max(updatedAt, createdAt).
       const time = running
         ? timing?.active?.since ?? entry.createdAt
-        : timing?.lastTurnEndedAt ?? Math.max(summary?.updatedAt ?? 0, entry.createdAt)
+        : completed
+          ? timing?.lastTurnEndedAt ?? summary?.updatedAt ?? entry.createdAt
+          : timing?.lastTurnEndedAt ?? Math.max(summary?.updatedAt ?? 0, entry.createdAt)
       const description = entry.label || summary?.title
       const name = entryName(entry)
       rows.push({
