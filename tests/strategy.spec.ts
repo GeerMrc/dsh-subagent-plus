@@ -173,6 +173,30 @@ describe('candidateRoutes (S-01)', () => {
       expect(candidateRoutes({ ...base, strategy })).toEqual([])
     }
   })
+
+  it('counts a repeated route once (hand-edit window keeps single weight)', () => {
+    const config = {
+      ...base,
+      strategy: 'round-robin' as const,
+      priority: [
+        { provider: 'sz', model: 'a', reasoningEffort: '' },
+        { provider: 'hh', model: 'b', reasoningEffort: '' },
+        { provider: 'sz', model: 'a', reasoningEffort: 'high' }, // repeat of row 0 — first occurrence wins
+      ],
+    }
+    const routes = candidateRoutes(config)
+    expect(routes).toEqual([{ provider: 'sz', model: 'a' }, { provider: 'hh', model: 'b' }])
+    // And selection really spreads over the deduplicated list: a full
+    // round-robin cycle draws each route once, not one of them twice.
+    const state = createSelectionState()
+    const drawn: string[] = []
+    for (let turn = 0; turn < routes.length; turn += 1) {
+      const route = selectChildRoute('round-robin', routes, always, state, sequence(0))
+      if (route === undefined) throw new Error(`round-robin drew no route on turn ${turn}`)
+      drawn.push(routeKey(route))
+    }
+    expect(drawn).toEqual(routes.map(routeKey))
+  })
 })
 
 describe('selectChildRoute (S-02)', () => {

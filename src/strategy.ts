@@ -671,16 +671,29 @@ export function routeKey(route: { provider: string; model: string }): string {
 
 /** The candidate routes of one configuration: the `priority` list in stored
  *  order — the sole routing source (ADR 0005); an empty list leaves every
- *  spread strategy with no candidates.
+ *  spread strategy with no candidates. A repeated route counts once: boot
+ *  validation refuses it and the settings page blocks it, but the
+ *  mid-session hand-edit window (a volatile handle re-serving a hand-edited
+ *  document) only warns — a repeated row would otherwise weigh twice in
+ *  round-robin and random until the next restart. The first occurrence wins,
+ *  keyed by the same `routeKey` the refuse-to-load contract uses.
  * @param config - structural configuration view.
  * @returns the ordered candidates; empty when nothing is configured.
  */
 export function candidateRoutes(config: StrategyConfigView): PinRoute[] {
-  return config.priority.map(entry => ({
-    provider: entry.provider,
-    model: entry.model,
-    ...entry.reasoningEffort === '' ? {} : { reasoningEffort: entry.reasoningEffort },
-  }))
+  const seen = new Set<string>()
+  const routes: PinRoute[] = []
+  for (const entry of config.priority) {
+    const key = routeKey(entry)
+    if (seen.has(key)) continue
+    seen.add(key)
+    routes.push({
+      provider: entry.provider,
+      model: entry.model,
+      ...entry.reasoningEffort === '' ? {} : { reasoningEffort: entry.reasoningEffort },
+    })
+  }
+  return routes
 }
 
 /** Mutable cursor and deck state shared by every selection under one plugin instance. */
