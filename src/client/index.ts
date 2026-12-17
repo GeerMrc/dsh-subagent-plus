@@ -1,11 +1,10 @@
 /**
- * dsh-subagent-plus client half entry: registers the locale dictionaries,
- * the read-only pinned-model badge on its session-scope list seat, and the
- * plugin's settings section. The bundle body is wrapped by the tsdown banner
- * into the `window.__ModuleLoader__.load({ id, factory })` contract.
+ * dsh-subagent-plus client half entry: registers the locale dictionaries and
+ * the plugin's settings section. The bundle body is wrapped by the tsdown
+ * banner into the `window.__ModuleLoader__.load({ id, factory })` contract.
  *
  * `inject` names the client services this entry binds: `slots` + `locale`
- * seat the badge and the section, `remote`/`remote.session` carry the model
+ * seat the section, `remote`/`remote.session` carry the model
  * catalogue (`remote.models` is reached lazily per call — a static inject
  * would stall this whole half on 0.2.x hosts where the namespace does not
  * exist), and `configForms` (provided by the settings shell) carries the
