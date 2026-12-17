@@ -415,7 +415,21 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
     const rows = effectiveNameMapOf(config)
     if (rows.length === 0) return undefined
     const memo = byNameDecisions.get(agent)
-    if (memo !== undefined) return memo
+    if (memo !== undefined) {
+      // B5 (R9 audit): a memo minted while a model's tier vocabulary was
+      // still unsettled pinned this child's row without the effort the
+      // settled rows now carry, and only the step boundary re-reads the
+      // memo — the child silently ran the adapter default. Refresh from the
+      // current rows, defaults mode only: a stored row's empty effort is the
+      // user's deliberate "keep the model's own default" choice (config.ts)
+      // and is never re-materialised. The re-match keys on the memo's own
+      // keyword, so a slot reallocation follows the row that owns the name.
+      if (memo.route.reasoningEffort === undefined && config.nameMapDefaults && resolveStrategyPlan(config).kind === 'spread') {
+        const fresh = matchByKeyword(memo.name, rows)
+        if (fresh !== undefined) memo.route = rowRoute(fresh)
+      }
+      return memo
+    }
     const name = nameOf(agent)
     if (name === undefined || name === '') return undefined
     const row = matchByKeyword(name, rows)

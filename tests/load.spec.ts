@@ -763,6 +763,61 @@ describe('derived defaults (X4, ADR 0014 d2)', () => {
     expect(((second as unknown as { model: MockModel }).model).select).toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2', reasoningEffort: 'low' })
   })
 
+  it('B5: a memo minted effort-less re-materialises after adapters-updated settles (same child)', async () => {
+    const mutable = tieredLlm({})
+    const { ctx } = await derivedContext({}, { llm: mutable.llm })
+    // The child is minted in the unsettled window: its keyword row routes it
+    // with NO effort, and the memo pins that effort-less route.
+    const tester = memberAgent('tester-x')
+    await fireCreated(ctx, tester)
+    const model = (tester as unknown as { model: MockModel }).model
+    expect(model.select).toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2' })
+    // The vocabulary settles and the debounced re-derive materialises the
+    // row's effort; a failure on the OTHER candidate walks the same child's
+    // step boundary — the memo must refresh, not keep the pinned default.
+    mutable.setTiers(qwenTiers)
+    void (ctx as unknown as { emit: (name: string, ...args: unknown[]) => void }).emit('llm/adapters-updated')
+    await new Promise(r => setTimeout(r, 280))
+    await dispatchFailure(ctx, tester, 'sz', 'RATE_LIMIT', 429)
+    expect(model.select).toHaveBeenLastCalledWith({ provider: 'hh', model: 'model-x2', reasoningEffort: 'low' })
+  })
+
+  it('B5 gate: a stored row\'s deliberate empty effort is never re-materialised', async () => {
+    const { llm } = tieredLlm({ 'hh/Qwen3.8-27B-FP8': ['low', 'medium', 'high'] })
+    const ctx = new Context()
+    contexts.push(ctx)
+    ctx.provide('llm', llm)
+    ctx.provide('agentTeams', {
+      tryMembership: (a: object): { name: string } | undefined => {
+        const n = teamNameOf.get(a)
+        return n === undefined ? undefined : { name: n }
+      },
+    })
+    await ctx.plugin(plugin, {
+      provider: '', model: '', reasoningEffort: '', pinForkChildren: false,
+      failOpen: true, showNotice: true, strategy: 'pinned',
+      priority: [
+        { provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+        { provider: 'hh', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+      ],
+      respectExplicit: false, cooldownMs: 120_000,
+      fallbackProvider: '', fallbackModel: '', fallbackReasoningEffort: '',
+      // A STORED row (defaults off) with an empty effort: the user's
+      // deliberate "keep the model's own default" choice — tiers exist.
+      nameMap: [{ name: 'reviewer', provider: 'hh', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' }],
+      nameMapDefaults: false,
+    })
+    const reviewer = memberAgent('plan-reviewer')
+    await fireCreated(ctx, reviewer)
+    const model = (reviewer as unknown as { model: MockModel }).model
+    expect(model.select).toHaveBeenCalledWith({ provider: 'hh', model: 'Qwen3.8-27B-FP8' })
+    model.select.mockClear()
+    // A step-boundary reselect on the same child must keep the deliberate
+    // empty effort — no tier attaches to the stored row's route.
+    await dispatchFailure(ctx, reviewer, 'sz', 'RATE_LIMIT', 429)
+    expect(model.select).toHaveBeenLastCalledWith({ provider: 'hh', model: 'Qwen3.8-27B-FP8' })
+  })
+
   it('a step-boundary check refreshes a route-equal selection whose effort drifted (forensics D3)', async () => {
     // The strategy selected {sz, medium}; a later same-route selection
     // stripped the effort. At the step boundary the intended effort rides the
