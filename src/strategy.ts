@@ -214,7 +214,7 @@ export function assignSlotsByCapability(candidates: readonly StarterCandidate[],
     ? pool.reduce((best, entry) => {
         const diff = familyScore(entry.view, 'S') - familyScore(best.view, 'S')
         if (diff === 0) {
-          // legacyDiff(entry, best) > 0 means entry outranks best on the 0015
+          // legacyDiff(best, entry) > 0 means entry outranks best on the 0015
           // structural chain — the STRONGER candidate keeps S on exact ties.
           if (legacyDiff(best, entry) > 0) return entry
           return best
@@ -791,7 +791,20 @@ function shuffle(keys: readonly string[], rng: () => number): string[] {
 export type FailureClass = 'transient' | 'sticky-provider' | 'sticky-route' | 'ignore'
 
 const TRANSIENT_CODES = new Set(['RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'EMPTY_RESPONSE'])
-const STICKY_PROVIDER_CODES = new Set(['AUTH', 'INVALID_CREDENTIAL', 'QUOTA', 'ACCOUNT_QUOTA'])
+const STICKY_PROVIDER_CODES = new Set([
+  'AUTH',
+  'INVALID_CREDENTIAL',
+  'QUOTA',
+  'ACCOUNT_QUOTA',
+  // Credential-family additions (host error.ts): a route failing for any of
+  // these will fail identically on every retry, and the same provider's other
+  // routes usually share the credential — cool the provider, let takeover
+  // speak. NO_CREDENTIAL_STORE stays out: it reports a globally missing
+  // store, which no route of any provider can route around.
+  'ACCOUNT_SIGN_IN_REQUIRED',
+  'ACCOUNT_TOKEN_INVALID',
+  'MISSING_CREDENTIAL',
+])
 const STICKY_ROUTE_CODES = new Set(['NO_ADAPTER', 'UNSUPPORTED_REASONING_EFFORT'])
 
 /**
