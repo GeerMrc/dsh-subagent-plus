@@ -326,9 +326,9 @@ export function SettingsSection(props: PropsLocale<typeof NS> & { controller: Se
           {saveState.saving ? t('action.saving') : t('action.save')}
         </button>
         {saveState.saved ? <span style={statusTextStyle('success')}>{t('action.saved')}</span> : null}
-        {saveState.blockedAt !== undefined ? <span style={statusTextStyle('error')}>{t('save.blockedAt').replace('{section}', sectionTitle(saveState.blockedAt))}</span> : null}
-        {saveState.failedAt !== undefined ? <span style={statusTextStyle('error')}>{t('save.failedAt').replace('{section}', sectionTitle(saveState.failedAt))}</span> : null}
-        {saveState.conflictAt !== undefined ? <span style={statusTextStyle('warn')}>{t('save.conflictAt').replace('{section}', sectionTitle(saveState.conflictAt))}</span> : null}
+        {saveState.blockedAt !== undefined ? <span style={statusTextStyle('error')}>{t('save.blockedAt', { section: sectionTitle(saveState.blockedAt) })}</span> : null}
+        {saveState.failedAt !== undefined ? <span style={statusTextStyle('error')}>{t('save.failedAt', { section: sectionTitle(saveState.failedAt) })}</span> : null}
+        {saveState.conflictAt !== undefined ? <span style={statusTextStyle('warn')}>{t('save.conflictAt', { section: sectionTitle(saveState.conflictAt) })}</span> : null}
       </footer>
     </div>
   )
