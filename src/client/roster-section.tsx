@@ -1,0 +1,230 @@
+/**
+ * The plugin's child-window roster on the official Session panel: a
+ * `conversation.session.panel.section` entry (list kind — several entries
+ * stack, Environment first) plus the section title's count badge on
+ * `conversation.session.panel.section.actions`. The official subagents
+ * activity lists each session's own descendants, so a child without children
+ * shows no subagent section at all; this entry lists the ROOT session's
+ * descendants in child windows only — roots keep the official section. Both
+ * registrations ride `slots.inject` dormancy: hosts that never declare the
+ * seats (before v0.2.3-alpha.1) never run the callbacks, and disabling the
+ * plugin removes the entries and restores the official panel untouched.
+ * @module dsh-subagent-plus/client/roster-section
+ */
+import { useEffect, useState, type ReactNode } from 'react'
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
+// Type-only: 'sessions' (list + refreshProjections) on the client context.
+import type {} from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
+// Type-only: the official section-seat declarations (SlotMap merges, owner
+// props, fold factory) plus 'uiSession.sessionStatus' and 'uiWorkspace'.
+import type {} from '@deepseek-ai/dsh-client-ui-session-panel/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
+import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import { IconCheckOutlineRegular, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { HostObservable, InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime, Translate } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { NS, type LocaleKey } from './locales.js'
+import {
+  flattenRosterRows, foldWindow, relativeTimeText, rootSessionOf,
+  type RosterRow, type RosterSessionId, type RosterStatuses,
+} from './roster-logic.js'
+
+/** The section's registration id, which also keys its title count badge. */
+export const ROSTER_SECTION_ID = 'subagent-plus.roster'
+/** The official multi-contributor section seat the roster registers on. */
+export const ROSTER_SECTION_SLOT = 'conversation.session.panel.section'
+/** The official keyed seat for a section title's trailing content. */
+export const ROSTER_SECTION_ACTIONS_SLOT = 'conversation.session.panel.section.actions'
+
+/** Status view with nothing running, for hosts without the status service. */
+const EMPTY_STATUSES: RosterStatuses = new Map()
+
+/** Business face of the roster section: live status, navigation, catalog warming. */
+export interface RosterInjected {
+  /** Live session statuses; bound to the component as `useStatus`. */
+  readonly hooks: { readonly status: HostObservable<RosterStatuses> }
+  /** Open the child session's window in the main view. */
+  readonly openChild: (address: SubagentAddress) => void
+  /**
+   * Read the root's catalog projection and its held children's, so the roster
+   * can list descendants whose projections the client has not read yet.
+   * @param rootId - root session whose descendants the section lists.
+   */
+  readonly prepare: (rootId: RosterSessionId) => void
+}
+
+/** Full props of the roster section component. */
+export type RosterSectionProps =
+  PropsRuntime<typeof ROSTER_SECTION_SLOT>
+  & PropsRenderFactories
+  & InjectFace<RosterInjected>
+  & PropsLocale<typeof NS>
+
+/** Full props of the section title's count badge. */
+export type RosterSectionCountProps =
+  PropsRuntime<typeof ROSTER_SECTION_ACTIONS_SLOT>
+  & PropsLocale<typeof NS>
+
+/**
+ * Read the root's catalog projection and its held children's — the official
+ * `prepareCatalog` fidelity: the root alone would leave grandchild catalogs
+ * cold, so every non-external entry is read too, skipping branches the list
+ * marks migration-required or error. Missing services make the pass a no-op:
+ * the section then lists whatever projections are already held.
+ * @param ctx - client root context.
+ * @param rootId - root session whose descendants the section lists.
+ */
+async function warmRoster(ctx: ClientContext, rootId: RosterSessionId): Promise<void> {
+  const sessions = ctx.get('sessions')
+  if (sessions === undefined) return
+  await sessions.refreshProjections(rootId)
+  const parent = sessions.list.getSnapshot().projectionsBySession[rootId]
+  if (parent?.state !== 'ready') return
+  for (const entry of parent.values.subagentCatalog ?? []) {
+    if (entry.mode === 'external') continue
+    const state = sessions.list.getSnapshot()
+    if (state.byId[entry.id]?.formatStatus === 'migration-required'
+      || state.projectionsBySession[entry.id]?.state === 'migration-required'
+      || state.projectionsBySession[entry.id]?.state === 'error') continue
+    await sessions.refreshProjections(entry.id)
+  }
+}
+
+/**
+ * Build the roster's registration face. Every service is reached through
+ * `ctx.get` per call, never a static inject: a once-at-load `ctx.get` reads
+ * `undefined` while the providing fiber is not yet active, and hosts of the
+ * 0.2.x line (the engines range admits them) must keep loading this client
+ * half. `ctx.get` of a missing service returns `undefined` and does not throw.
+ * @param ctx - client root context.
+ * @returns the face the registrations hand their components.
+ */
+export function rosterFace(ctx: ClientContext): RosterInjected {
+  return {
+    hooks: {
+      status: {
+        getSnapshot: () => ctx.get('uiSession.sessionStatus')?.getSnapshot() ?? EMPTY_STATUSES,
+        subscribe: (listener: () => void) => ctx.get('uiSession.sessionStatus')?.subscribe(listener) ?? (() => {}),
+      },
+    },
+    openChild: address => { ctx.get('uiWorkspace')?.openSession(address) },
+    prepare: rootId => { void warmRoster(ctx, rootId) },
+  }
+}
+
+/** One roster row, in the panel's shared row markup: the body is the action. */
+function RosterItemRow({ row, now, openChild, dismissOverlay, t }: {
+  readonly row: RosterRow
+  readonly now: number
+  readonly openChild: RosterInjected['openChild']
+  readonly dismissOverlay: () => void
+  readonly t: Translate<LocaleKey>
+}): ReactNode {
+  const statusLabel = t(row.status === 'running'
+    ? 'roster.status.running'
+    : row.status === 'done' ? 'roster.status.done' : 'roster.status.inactive')
+  const dotState = row.status === 'running' ? 'ongoing' : row.status === 'done' ? 'done' : 'idle'
+  const time = relativeTimeText(row.time, now, t)
+  const address = row.address
+  const content = (
+    <>
+      <span data-row-part="icon" aria-hidden="true"><StateDot state={dotState} /></span>
+      <span data-row-part="content">{row.label}</span>
+    </>
+  )
+  // An external leaf has no address, so its row reads as plain text without an action.
+  const body = address === undefined
+    ? <span data-row-part="body">{content}</span>
+    : (
+      <button
+        type="button"
+        data-row-part="body"
+        aria-label={t('roster.rowAria', { label: row.label, status: statusLabel })}
+        onClick={() => {
+          openChild(address)
+          dismissOverlay()
+        }}
+      >
+        {content}
+      </button>
+    )
+  return (
+    <div data-session-panel-row="" data-dsmp-roster-row="" aria-current={row.isCurrent ? 'true' : undefined}>
+      {body}
+      <span data-row-part="trailing">
+        {row.isCurrent && <IconCheckOutlineRegular size={16} aria-hidden="true" />}
+        {time}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * Render the root session's subagent descendants for a child window's panel:
+ * the current session's root is found by parent links, its catalog flattened
+ * (external leaves, migration-required branches, and cycles stop), and each
+ * row opens its child window through the official address and closes the
+ * overlay. Root sessions render nothing — the official subagents section
+ * already lists their descendants — and a child of a root with no subagents
+ * renders nothing too, which the panel hides together with the section title.
+ * @param props - the section seat's runtime props, the roster face, and copy.
+ * @returns the roster rows with the fold control, or null outside child windows.
+ */
+export function RosterSection({ useSession, useSessions, sessionId, dismissOverlay, useStatus, openChild, prepare, renderFactorySlot, t }: RosterSectionProps): ReactNode {
+  const subagent = useSession((snapshot: SessionSnapshot) => snapshot.subagent)
+  const sessions = useSessions((state: SessionListState) => state)
+  const statuses = useStatus((snapshot: RosterStatuses) => snapshot)
+  const [expanded, setExpanded] = useState(false)
+  const isChild = subagent !== null
+  const rootId = isChild ? rootSessionOf(sessions.byId, sessionId) : null
+  const rows = rootId === null
+    ? []
+    : flattenRosterRows(sessions.projectionsBySession, sessions.byId, statuses, rootId, sessionId)
+  useEffect(() => {
+    if (rootId !== null) prepare(rootId)
+  }, [prepare, rootId])
+  if (rootId === null || rows.length === 0) return null
+  const window = expanded ? { shown: rows, hidden: 0 } : foldWindow(rows)
+  const foldLabel = expanded ? t('roster.foldLess') : t('roster.foldMore', { n: window.hidden })
+  return (
+    <div data-dsmp-roster-section="">
+      {window.shown.map(row => (
+        <RosterItemRow
+          key={row.id}
+          row={row}
+          now={Date.now()}
+          openChild={openChild}
+          dismissOverlay={dismissOverlay}
+          t={t}
+        />
+      ))}
+      {window.hidden > 0 && renderFactorySlot('conversation.session.panel.fold', {
+        expanded,
+        label: foldLabel,
+        name: t('roster.foldName', { label: foldLabel }),
+        onToggle: () => { setExpanded(value => !value) },
+      })}
+    </div>
+  )
+}
+
+/**
+ * Render the section title's descendant count, mirroring the official
+ * activity badge: absent on root sessions (the official section owns them)
+ * and when the root has no subagents. Statuses do not change the count, so
+ * the badge needs only the list state.
+ * @param props - the keyed seat's runtime props.
+ * @returns the count, or null outside child windows or without subagents.
+ */
+export function RosterSectionCount({ useSession, useSessions, sessionId }: RosterSectionCountProps): ReactNode {
+  const subagent = useSession((snapshot: SessionSnapshot) => snapshot.subagent)
+  const sessions = useSessions((state: SessionListState) => state)
+  if (subagent === null) return null
+  const rootId = rootSessionOf(sessions.byId, sessionId)
+  const rows = flattenRosterRows(sessions.projectionsBySession, sessions.byId, EMPTY_STATUSES, rootId, sessionId)
+  if (rows.length === 0) return null
+  return <span data-dsmp-roster-count="">{rows.length}</span>
+}

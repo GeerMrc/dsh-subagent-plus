@@ -103,3 +103,9 @@
 
 - **官方接管一个表面后，先审它覆盖的是"信息"还是"全部职能"再撤自家实现**：徽章按"信息冗余"定级移除（官方 0.3.0 选择器确实显示子代理路由），但用户真机验收暴露它的第二职能——**窗口辨识（wayfinding）**——没有被官方覆盖，撤除后子/主窗口失去视觉区分。信息可以重复，职能不可：撤一个 UI 元素前列出它的全部职能（信息/辨识/交互入口），逐项找官方接手者，找不到的职能要么保留要么迁移到官方扩展点。预防：接管审计的"官方是否已提供同类表面"检查项必须覆盖职能维度而非仅信息维度。
 - **宿主留下的扩展点优先于平行 UI**：恢复辨识职能的正路不是把徽章加回来（与官方选择器同栏相邻又成双显示），而是官方自带的 `conversation.input.model.label` 槽（single/session/inline，`renderSlot` 带 fallback）——插件注册即接管标签渲染、禁用即官方默认零改动回归，对称交还天然成立。single 槽无 null 回退（注册者渲染一切会话），非目标形态须在组件内**复刻官方默认**（badge Tag 的 trigger 前置/菜单后置规则；声明包类型面不可得时经结构化 owner 视图 + declaration merge 接入）。
+
+## 官方表面隐藏规则与类型面参数（v0.2.0 第五轮沉淀，2026-12-17）
+
+- **接管官方表面前必核该表面的"隐藏规则"**：子窗口会话面板缺「子智能体」分区看似断代缺陷，实为官方对空活动分区**整节隐藏**（`SessionPanel.tsx:306-307`）×「分区只列当前会话自身后代」两条规则叠加——设计上"root and child conversations alike"的分区在无后代子会话上静默消失。隐藏规则不核清会把官方设计判成 bug（或反之漏判真 bug）。预防：接管/审计官方 UI 表面时，读它的**空态路径**（空数据渲染什么、隐藏什么、谁触发隐藏）与**数据键**（按会话/按工作区/按后代），两条一起定性。
+- **`PropsLocale` 的形参是命名空间 id，不是键联合**：`PropsLocale<LocaleKey>`（传键联合）条件类型逐成员判 `extends keyof LocaleNamespaceMap` 全 false，静默落 `object`——`t` 根本不进 props，组件用到 `t` 才在 typecheck 爆 TS2339；正确写法是 `PropsLocale<typeof NS>`。先例（model-label）因组件不用 `t` 而把错误形参"用绿"了，复制先例时被坑。预防：条件类型工具的形参语义靠其定义核对一次（`N extends keyof LocaleNamespaceMap & string` 问的是"你是哪个命名空间"），复制先例代码时凡涉及泛型参数先看定义，别只看它"能编译"。
+- **品牌 id（branded type）的测试夹具要过一次显式 brand-lift**：纯逻辑函数形参带 `SessionId` 品牌时，测试字面量 `'root'` 直接传参必红（string ≠ branded）；解法是夹具层一个 `sid = (id: string): SessionId => id as SessionId`（测试本域字符串代入持久 id 的显式断言，非 `as unknown`），且 `Readonly<Record<品牌,…>>` 对新鲜字面量有 excess-property 检查——夹具构建器（`held()`/`summary()`）比内联字面量省一轮全点改。

@@ -1,0 +1,270 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import type { SessionListState, SessionProjectionSnapshot, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import {
+  flattenRosterRows, foldWindow, relativeTimeText, rootSessionOf,
+  type RosterCatalogEntry, type RosterSessionId, type RosterStatuses,
+} from '../../src/client/roster-logic.js'
+
+/** Brand lift for fixture ids: table-local strings standing in for durable session ids. */
+const sid = (id: string): RosterSessionId => id as RosterSessionId
+
+/** Minimal durable list row for the walk and status tests. */
+function summary(overrides: { id: string } & {
+  parentId?: string
+  origin?: 'subagent'
+  title?: string
+  running?: boolean
+  updatedAt?: number
+  formatStatus?: 'migration-required'
+  projectionValues?: SessionSummary['projectionValues']
+}): SessionSummary {
+  return {
+    id: sid(overrides.id),
+    displayTitle: overrides.id,
+    running: overrides.running ?? false,
+    retainedBy: {},
+    blank: false,
+    updatedAt: overrides.updatedAt ?? 0,
+    origin: overrides.origin,
+    title: overrides.title,
+    parentId: overrides.parentId === undefined ? undefined : sid(overrides.parentId),
+    formatStatus: overrides.formatStatus,
+    projectionValues: overrides.projectionValues,
+  }
+}
+
+/** One held catalog projection over the given entries. */
+function catalog(entries: readonly RosterCatalogEntry[]): SessionProjectionSnapshot {
+  return { values: { subagentCatalog: [...entries] }, state: 'ready', error: null }
+}
+
+/** Held projections keyed by fixture id. */
+function held(overrides: { readonly [id: string]: SessionProjectionSnapshot }): SessionListState['projectionsBySession'] {
+  const projections: Record<RosterSessionId, SessionProjectionSnapshot> = {}
+  for (const [id, snapshot] of Object.entries(overrides)) projections[sid(id)] = snapshot
+  return projections
+}
+
+/** One catalog row of a continuable child. */
+function child(id: string, label: string, overrides: Partial<RosterCatalogEntry> = {}): RosterCatalogEntry {
+  return { id: sid(id), createdAt: 1_000, mode: 'continuable', label, ...overrides }
+}
+
+const noStatuses: RosterStatuses = new Map()
+
+describe('rootSessionOf (child chain to root)', () => {
+  it('returns the parent of a depth-1 child', () => {
+    const byId = {
+      root: summary({ id: 'root' }),
+      child: summary({ id: 'child', parentId: 'root', origin: 'subagent' }),
+    }
+    expect(rootSessionOf(byId, sid('child'))).toBe('root')
+  })
+
+  it('walks two subagent hops to the root', () => {
+    const byId = {
+      root: summary({ id: 'root' }),
+      a: summary({ id: 'a', parentId: 'root', origin: 'subagent' }),
+      b: summary({ id: 'b', parentId: 'a', origin: 'subagent' }),
+    }
+    expect(rootSessionOf(byId, sid('b'))).toBe('root')
+  })
+
+  it('passes a root session through unchanged', () => {
+    const byId = { root: summary({ id: 'root' }) }
+    expect(rootSessionOf(byId, sid('root'))).toBe('root')
+  })
+
+  it('stops at the furthest ancestor the list still names', () => {
+    const byId = { child: summary({ id: 'child', parentId: 'missing', origin: 'subagent' }) }
+    expect(rootSessionOf(byId, sid('child'))).toBe('missing')
+  })
+
+  it('stops at a parent loop instead of hanging', () => {
+    const byId = {
+      a: summary({ id: 'a', parentId: 'b', origin: 'subagent' }),
+      b: summary({ id: 'b', parentId: 'a', origin: 'subagent' }),
+    }
+    expect(rootSessionOf(byId, sid('a'))).toBe('b')
+  })
+})
+
+describe('flattenRosterRows (official walk semantics)', () => {
+  it('lists a direct child with the root as its address parent and marks the current session', () => {
+    const byId = { root: summary({ id: 'root' }), w: summary({ id: 'w', parentId: 'root', origin: 'subagent' }) }
+    const rows = flattenRosterRows(held({ root: catalog([child('w', '搜索长沙天气')]) }), byId, noStatuses, sid('root'), sid('w'))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ id: 'w', parentSessionId: 'root', label: '搜索长沙天气', isCurrent: true, status: 'inactive' })
+    expect(rows[0].address).toEqual({ parentSessionId: 'root', childSessionId: 'w', mode: 'continuable' })
+  })
+
+  it('gives a grandchild its DIRECT parent in the address, never the root', () => {
+    const byId = {
+      root: summary({ id: 'root' }),
+      a: summary({ id: 'a', parentId: 'root', origin: 'subagent' }),
+      g: summary({ id: 'g', parentId: 'a', origin: 'subagent' }),
+    }
+    const projections = { root: catalog([child('a', 'A')]), a: catalog([child('g', 'G')]) }
+    const rows = flattenRosterRows(projections, byId, noStatuses, sid('root'), sid('root'))
+    expect(rows.map(row => row.id)).toEqual(['a', 'g'])
+    expect(rows[1].address).toEqual({ parentSessionId: 'a', childSessionId: 'g', mode: 'continuable' })
+  })
+
+  it('keeps an external leaf as a row without an address and without recursion', () => {
+    const byId = { root: summary({ id: 'root' }) }
+    const projections = {
+      root: catalog([child('x', '外部任务', { mode: 'external', name: 'ext-1' })]),
+      x: catalog([child('never', 'never')]),
+    }
+    const rows = flattenRosterRows(projections, byId, noStatuses, sid('root'), sid('root'))
+    expect(rows).toHaveLength(1)
+    expect(rows[0].address).toBeUndefined()
+    expect(rows[0].label).toBe('外部任务')
+  })
+
+  it('stops the walk at a migration-required branch', () => {
+    const byId = {
+      root: summary({ id: 'root' }),
+      m: summary({ id: 'm', parentId: 'root', origin: 'subagent', formatStatus: 'migration-required' }),
+    }
+    const projections = { root: catalog([child('m', 'M')]), m: catalog([child('lost', 'lost')]) }
+    const rows = flattenRosterRows(projections, byId, noStatuses, sid('root'), sid('root'))
+    expect(rows.map(row => row.id)).toEqual(['m'])
+  })
+
+  it('stops at a cycle without duplicating rows', () => {
+    const byId = { root: summary({ id: 'root' }), a: summary({ id: 'a', parentId: 'root', origin: 'subagent' }) }
+    const projections = {
+      root: catalog([child('a', 'A')]),
+      a: catalog([{ id: sid('root'), createdAt: 1_000, mode: 'one-shot', label: 'back' }]),
+    }
+    const rows = flattenRosterRows(projections, byId, noStatuses, sid('root'), sid('root'))
+    expect(rows.map(row => row.id)).toEqual(['a'])
+  })
+
+  it('derives running from live statuses, with the list row as fallback', () => {
+    const byId = {
+      root: summary({ id: 'root' }),
+      live: summary({ id: 'live', parentId: 'root', origin: 'subagent' }),
+      listed: summary({ id: 'listed', parentId: 'root', origin: 'subagent', running: true }),
+      idle: summary({ id: 'idle', parentId: 'root', origin: 'subagent' }),
+    }
+    const statuses: RosterStatuses = new Map([[sid('live'), { running: true }]])
+    const rows = flattenRosterRows(
+      held({ root: catalog([child('live', 'L'), child('listed', 'S'), child('idle', 'I')]) }),
+      byId, statuses, sid('root'), sid('root'),
+    )
+    expect(rows.map(row => row.status)).toEqual(['running', 'running', 'inactive'])
+  })
+
+  it('derives done from the completed-turn projection and times rows by activity facts', () => {
+    const byId = {
+      root: summary({ id: 'root' }),
+      done: summary({
+        id: 'done', parentId: 'root', origin: 'subagent', updatedAt: 900,
+        projectionValues: { subagentTiming: { settledMs: 5, lastTurnCompleted: true, lastTurnEndedAt: 800 } },
+      }),
+      open: summary({
+        id: 'open', parentId: 'root', origin: 'subagent', running: true,
+        projectionValues: { subagentTiming: { settledMs: 0, active: { since: 700, through: 750 } } },
+      }),
+      bare: summary({ id: 'bare', parentId: 'root', origin: 'subagent', updatedAt: 400 }),
+    }
+    const rows = flattenRosterRows(
+      held({ root: catalog([child('done', 'D'), child('open', 'O'), child('bare', 'B')]) }),
+      byId, noStatuses, sid('root'), sid('root'),
+    )
+    expect(rows.map(row => row.status)).toEqual(['done', 'running', 'inactive'])
+    expect(rows.map(row => row.time)).toEqual([800, 700, 1_000])
+  })
+
+  it('prefers the catalog label, falls back to the durable title, then the name', () => {
+    const byId = {
+      root: summary({ id: 'root' }),
+      titled: summary({ id: 'titled', parentId: 'root', origin: 'subagent', title: '标题' }),
+      bare: summary({ id: 'bare', parentId: 'root', origin: 'subagent' }),
+    }
+    const rows = flattenRosterRows(held({
+      root: catalog([
+        child('titled', ''),
+        { id: sid('bare'), createdAt: 1_000, mode: 'continuable', label: '具名', name: 'agent-1' },
+      ]),
+    }), byId, noStatuses, sid('root'), sid('root'))
+    expect(rows.map(row => row.label)).toEqual(['标题', '具名'])
+    expect(rows[1].secondaryLabel).toBe('agent-1')
+  })
+})
+
+describe('relativeTimeText (row trailing age)', () => {
+  const t = (key: 'roster.time.justNow' | 'roster.time.minutes' | 'roster.time.hours' | 'roster.time.days', params?: Record<string, unknown>): string =>
+    key === 'roster.time.justNow' ? '刚刚' : `${key}:${JSON.stringify(params ?? {})}`
+  const now = 10 * 60_000 * 60 * 24
+
+  it('says just now under a minute', () => {
+    expect(relativeTimeText(now - 30_000, now, t)).toBe('刚刚')
+  })
+
+  it('counts whole minutes and hours', () => {
+    expect(relativeTimeText(now - 5 * 60_000, now, t)).toContain('minutes')
+    expect(relativeTimeText(now - 3 * 3_600_000, now, t)).toContain('hours')
+  })
+
+  it('rolls over to whole days', () => {
+    expect(relativeTimeText(now - 2 * 86_400_000, now, t)).toBe('roster.time.days:{"n":2}')
+  })
+
+  it('clamps a future timestamp to just now', () => {
+    expect(relativeTimeText(now + 60_000, now, t)).toBe('刚刚')
+  })
+})
+
+describe('foldWindow (panel fold contract)', () => {
+  const rows = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
+
+  it('shows short lists whole', () => {
+    expect(foldWindow(rows(5))).toEqual({ shown: rows(5), hidden: 0 })
+    expect(foldWindow(rows(0)).shown).toHaveLength(0)
+  })
+
+  it('does not fold when that would hold back fewer than two rows', () => {
+    expect(foldWindow(rows(6))).toEqual({ shown: rows(6), hidden: 0 })
+  })
+
+  it('shows the first five rows and counts the rest once two or more stay hidden', () => {
+    expect(foldWindow(rows(7))).toEqual({ shown: rows(5), hidden: 2 })
+    expect(foldWindow(rows(12)).hidden).toBe(7)
+  })
+})
+
+describe('roster seat wiring (source assertions)', () => {
+  const entry = readFileSync(join(process.cwd(), 'src', 'client', 'index.ts'), 'utf8')
+  const section = readFileSync(join(process.cwd(), 'src', 'client', 'roster-section.tsx'), 'utf8')
+
+  it('registers the section and its count badge from the client entry behind inject dormancy', () => {
+    expect(entry).toContain('ctx.slots.inject(ROSTER_SECTION_SLOT')
+    expect(entry).toContain('id: ROSTER_SECTION_ID')
+    expect(entry).toContain('order: 205')
+    expect(entry).toContain('ctx.slots.inject(ROSTER_SECTION_ACTIONS_SLOT')
+    expect(entry).toContain("key: ROSTER_SECTION_ID")
+  })
+
+  it('reaches navigation, statuses, and warming lazily and marks rows by the panel contract', () => {
+    expect(section).toContain("ctx.get('uiWorkspace')")
+    expect(section).toContain("ctx.get('sessions')")
+    expect(section).toContain("ctx.get('uiSession.sessionStatus')")
+    expect(section).toContain("data-session-panel-row")
+    expect(section).toContain("data-row-part=\"body\"")
+    expect(section).toContain("data-row-part=\"trailing\"")
+    expect(section).toContain("renderFactorySlot('conversation.session.panel.fold'")
+  })
+
+  it('keeps every dsh-subagent and session-controller import type-only', () => {
+    for (const line of section.split('\n')) {
+      if (line.includes("from '@deepseek-ai/dsh-subagent") || line.includes("from '@deepseek-ai/dsh-api-session-controller")) {
+        expect(line).toContain('import type')
+      }
+    }
+  })
+})

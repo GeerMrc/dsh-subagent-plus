@@ -48,14 +48,15 @@ describe('plugin identity manifest (R-02)', () => {
     expect(pkg.version).toBe(topEntry?.[1])
   })
 
-  it('stays on the 0.0.x→0.1.x ladder above the orphan baseline (ADR 0004, amended 2026-12-17)', () => {
+  it('stays on the 0.0.x→0.1.x→0.2.x ladder above the orphan baseline (ADR 0004, amended 2026-12-17)', () => {
     // The npm 0.3.0 package is an orphaned accidental publish (2026-10-28),
-    // not part of this product line. The 0.0.x line ran 0.0.2 → 0.0.5; the
-    // 2026-12-17 round-2 batch (badge removal — a user-perceivable change)
-    // opens the 0.1.x minor line per versioning §1b. The archived dev-history
-    // 0.1.0–0.2.5 numbers predate the repo reset and never shipped to npm.
-    expect(pkg.version).toMatch(/^0\.(0|1)\.\d+$/)
-    expect(pkg.version === '0.1.0' || Number(pkg.version.split('.')[2]) > 2).toBe(true)
+    // not part of this product line. The 0.0.x line ran 0.0.2 → 0.0.5; each
+    // user-perceivable batch opens the next minor line per versioning §1b —
+    // round 2 (badge removal) opened 0.1.x, round 5 (child-window panel
+    // roster) opens 0.2.x. The archived dev-history 0.1.0–0.2.5 numbers
+    // predate the repo reset and never shipped to npm.
+    expect(pkg.version).toMatch(/^0\.(0|1|2)\.\d+$/)
+    expect(pkg.version === '0.1.0' || pkg.version === '0.2.0' || Number(pkg.version.split('.')[2]) > 2).toBe(true)
   })
 })
 

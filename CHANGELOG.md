@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.2.0 (2026-12-17) — 子窗口面板「子智能体（全部）」分区 · 官方 forge 停更告警根因报告
+
+- **feat(panel): 子窗口会话面板子智能体分区补全（官方空目录隐藏的插件侧补全）**
+  - **现象**：官方 0.3.0-rc.1「≡」会话面板在主会话显示 环境/子智能体 分区，进入子智能体窗口后「子智能体」分区缺失（子窗口左上角的标签+切换器为官方并存表面，非回退）——第五轮真机验收反馈。
+  - **根因**（官方域裁定，非官方缺陷）：官方面板的子智能体活动分区列**当前会话自身的后代**（`subagentActivities` 递归 `subagentCatalog` 投影），无后代的子会话列表为空 → 官方面板对空活动分区整节隐藏；官方 README 明文「root and child conversations alike … absent or empty catalog omits the section」。
+  - **修复**：插件在官方多贡献者分区槽 `conversation.session.panel.section` 注册「子智能体（全部）」分区（id `subagent-plus.roster`，order 205）——**仅子会话渲染**（根会话 return null 让位官方分区），列**根会话**全部可达后代，遍历语义逐条镜像官方投影（先序 / external 叶不导航不递归 / migration-required 分支停 / 环防护），每行经官方地址 `{parentSessionId=直接父, childSessionId, mode}` 跳转并收起面板；当前子会话行 check＋`aria-current` 标记；标题计数徽章走官方 `conversation.session.panel.section.actions` keyed 槽；超 5 行且余 ≥2 走官方 fold 工厂。状态经 `uiSession.sessionStatus` 惰性探测（缺服务回退列表行 `running`）；目录预热镜像官方 `prepareCatalog`（根＋逐非 external 子项）。全部注册经 `ctx.slots.inject` 休眠通道——宿主未声明槽（<v0.2.3-alpha.1）即不运行，裸 `register` 在未声明槽名上装载即抛，禁用；组件无 ctx，动作经注册 `inject` 工厂闭包携带（`ctx.get` 逐次惰性，保 0.2.x 装载性）。禁用插件 → 槽无注册 → 官方面板原样（list 槽多贡献者，无单槽空回退陷阱）。
+  - **预防**：接管官方表面前必核**该表面的隐藏规则**——本例官方「空活动分区整节隐藏」让设计上应在子会话呈现的分区静默消失，形成「断代观感」；多贡献者槽接管时非目标形态必须让位（根会话 return null），否则双分区叠加。
+- **feat(panel): 分区槽走真类型面（B1 探针修正）**：npm 探针证实 `dsh-client-ui-session-panel` / `-session-status` / `-workspace` 均有 0.3.0-rc.1 在册（区别于 model-selection 仅 0.0.1-rc.3 的孤面），分区槽与 fold/行契约经真包类型面接入，免手写 SlotMap 合并的漂移风险；三个新增 devDep 均 type-only，不入运行面（client-boundary 守卫不变）。
+- **docs(takeover): 官方 forge 面板流断根因报告归档**（`docs/takeover/2026-12-17-r2/official-forge-stale-row.md`，修复另轮）：子窗口「状态已停止更新 / Git 与变更请求信息可能已过时（重试）」＝官方实验包 `client-ui-forge` 的 `ConnectionRow` 由该会话 forgePanel RPC 流结束/失败点亮（无看门狗，纯流级）；子会话 origin 被官方显式跳过 prepared→live 提升（`web/controller.ts:62-63`），流参数仅从宿主内存 SessionStore 解析——已结束子会话（本轮日志实证：21:16:41 完成回收、22:10 回看面板）解析不到 → `gateway/lookup-not-found` → 断流行；「重试」对此根因无效；正在运行的子会话不触发（可证伪边界）。插件侧接管不可行（实验包内部件、无公开覆盖槽），方案 A1/A2 供官方另轮修复。
+- **版本账订正**：`session-panel-entries` 官方升级指南档位于 `docs/upgrade-guide/v0.2.2-rc.3/`，**代码首入 tag 为 dsh-v0.2.3-alpha.1**（此前 ruling-record 记 v0.2.3-alpha.3 有误，订正为双记法；同文件 R2-G1 model-selector 的 v0.2.3-alpha.3 记账无误不改）；0.2.0 复用归档开发史（repo reset 前）区间号，npm 从未发布（published-list 守卫可证）。
+
 ## v0.1.0 (2026-12-17) — 徽章退役交还官方表面 · 派生档位自愈 · 琥珀子会话标签 · 插件页详情卡标准化
 
 - **feat(label): 琥珀色子会话模型标签——辨识职能回归官方座位**:真机验收第三轮反馈(用户截图)指出徽章退役后子/主窗口失去视觉区分。官方 `conversation.input.model.label` 槽(single/session/inline,`ModelSelect.renderModelLabel` 官方默认 fallback)接管:子会话触发位标签呈琥珀色 `provider/model`(与切换弹窗同色 token `--dsw-alias-state-warn-primary`,title 悬停全文)——官方折叠态不显示的 provider 前缀随辨识一同回归;主会话与下拉行逐像素复刻官方默认(badge Tag trigger 前置/菜单后置,`Tag` 原语);禁用插件即槽无注册、官方默认零改动回归。类型面:声明包 0.3.0-rc.1 未发布 npm,槽名经插件侧 SlotMap declaration merge + 结构化 owner 视图接入。**第四轮追加(用户验收建议)**:前缀统一到全会话——主/子会话的折叠标签与根菜单当前值行均带标准色 `provider/` 前缀(悬停显示供应商名),琥珀差异化仅保留子会话触发位;下拉选项行保持官方默认(分组标题已示供应商)。

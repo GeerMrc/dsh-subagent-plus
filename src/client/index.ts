@@ -26,6 +26,7 @@ import type { PinConfig } from '../config.js'
 import { loadCatalog, type ModelCatalogResult, type ModelsCatalogResult } from './catalog-load.js'
 import { en, NS, zh } from './locales.js'
 import { ModelLabel, MODEL_LABEL_SLOT } from './model-label.tsx'
+import { ROSTER_SECTION_ACTIONS_SLOT, ROSTER_SECTION_ID, ROSTER_SECTION_SLOT, RosterSection, RosterSectionCount, rosterFace } from './roster-section.tsx'
 import { OfficialLimitsController, type OfficialLimitsValue } from './official-surfaces.ts'
 import { SettingsSectionController, type CatalogPort, type SettingsFormPort } from './settings-controller.js'
 import { UnifiedSaveController } from './unified-save.js'
@@ -69,6 +70,31 @@ export function apply(ctx: Context): void {
     name: MODEL_LABEL_SLOT,
     locale: NS,
   }, ModelLabel))
+
+  // Session panel roster (round 5): the official subagents activity lists each
+  // session's own descendants, so a child without children shows no subagent
+  // section in its panel; this list-kind section entry lists the ROOT's
+  // descendants in child windows only (roots keep the official section), and
+  // the keyed actions entry is the section title's count badge. Both ride
+  // slots.inject dormancy — hosts before v0.2.3-alpha.1 never declare these
+  // seats, so the callbacks never run there. The face is built once per load;
+  // its functions reach every service through ctx.get per call (the same lazy
+  // pattern as the catalogue port), so nothing here needs a static inject.
+  const roster = rosterFace(ctx)
+  ctx.slots.inject(ROSTER_SECTION_SLOT, () => ctx.slots.register({
+    name: ROSTER_SECTION_SLOT,
+    id: ROSTER_SECTION_ID,
+    // Between the official subagents activity (200) and side conversations (220).
+    order: 205,
+    label: () => t('roster.title'),
+    locale: NS,
+    inject: () => roster,
+  }, RosterSection))
+  ctx.slots.inject(ROSTER_SECTION_ACTIONS_SLOT, () => ctx.slots.register({
+    name: ROSTER_SECTION_ACTIONS_SLOT,
+    key: ROSTER_SECTION_ID,
+    locale: NS,
+  }, RosterSectionCount))
 
   // Settings section: the shared config form owns reads and revision-fenced
   // writes; the catalogue port adapts whichever Remote namespace this host
