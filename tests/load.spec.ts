@@ -497,6 +497,56 @@ describe('dual-source name resolution (ADR 0012, 0.2.2 hosts)', () => {
     expect(model.select).toHaveBeenCalledWith(expect.objectContaining({ provider: 'hh' }))
   })
 
+  it('F1: the hook does not select an unregistered mapped route; failure takeover still does, via the live check', async () => {
+    const ctx = new Context()
+    contexts.push(ctx)
+    let authorized = false
+    ctx.provide('subagents', {
+      namesOf: (a: object): { self?: string } | undefined => {
+        if (!authorized) throw new Error('UNAUTHORIZED: agent has no active runtime owner')
+        const n = teamNameOf.get(a)
+        return n === undefined ? undefined : { self: n }
+      },
+    })
+    // The llm service registers both candidates but NOT the zai route the
+    // reviewer keyword maps to (a listed candidate without an adapter).
+    ctx.provide('llm', llmWith(() => [sz, hh]))
+    await ctx.plugin(plugin, {
+      provider: '', model: '', reasoningEffort: '', pinForkChildren: false,
+      failOpen: true, showNotice: true, strategy: 'round-robin',
+      priority: [
+        { provider: 'zai', model: 'glm-5.3', reasoningEffort: '' },
+        { provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+        { provider: 'hh', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+      ],
+      respectExplicit: false, cooldownMs: 120_000,
+      fallbackProvider: '', fallbackModel: '', fallbackReasoningEffort: '',
+      nameMap: [{ name: 'reviewer', provider: 'zai', model: 'glm-5.3', reasoningEffort: '' }],
+    })
+    const agent = memberAgent('plan-reviewer')
+    // Host ordering (0.2.2+): agent/created fires inside agents.create,
+    // before residency. namesOf throws in that window, and the strategy
+    // chain's live-registered filter lands the child on the first REGISTERED
+    // candidate — never on the unregistered zai row.
+    await fireCreated(ctx, agent)
+    await new Promise(r => setTimeout(r, 10))
+    const model = (agent as unknown as { model: MockModel }).model
+    expect(model.select).toHaveBeenCalledWith(expect.objectContaining({ provider: 'sz', model: 'Qwen3.8-27B-FP8' }))
+    model.select.mockClear()
+    // The window closes: namesOf resolves the keyword to the zai row — but
+    // the verdict snapshot (refreshed by the creation-time rederive) knows
+    // zai is unregistered, so the sync hook must NOT select it.
+    authorized = true
+    void (ctx as unknown as { waterfall: (name: string, data: unknown, next: () => Promise<void>) => Promise<void> }).waterfall('agent/inbox/claimed', { agent }, async () => {})
+    await new Promise(r => setTimeout(r, 10))
+    expect(model.select, 'the hook must not select an unregistered mapped route (F1)').not.toHaveBeenCalled()
+    // The child's first request fails on its creation route: the step
+    // boundary runs the live async check — unregistered zai loses to the
+    // takeover candidate, which is the next healthy registered one.
+    await dispatchFailure(ctx, agent, 'sz', 'RATE_LIMIT', 429)
+    expect(model.select).toHaveBeenCalledWith(expect.objectContaining({ provider: 'hh', model: 'Qwen3.8-27B-FP8' }))
+  })
+
   it('lead name from namesOf is excluded', async () => {
     const ctx = new Context()
     contexts.push(ctx)

@@ -294,6 +294,11 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
           }
           settled = deriveGeneration === startedAt
         }
+        // F1 (R9 audit): refresh the registration verdicts after the world
+        // settles — inside the same in-flight promise the creation handler
+        // awaits, so a child created through it carries fresh verdicts
+        // before it becomes resident, before its inbox/claimed hook can fire.
+        await refreshNameRouteVerdicts()
       } finally {
         deriveInFlight = undefined
       }
@@ -644,6 +649,39 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
   // captures the selection (host agent.ts:293→294). At this point the subagents
   // service's resident table is populated and namesOf() works. The WeakMap
   // idempotence gate prevents re-selecting for already-decided agents.
+
+  /** Registration verdicts for the candidate list (R9 audit F1): the
+   *  snapshot this synchronous hook gates on. A sync hook cannot await the
+   *  live check, so rederive computes one verdict per candidate after each
+   *  settled world; the set is cleared with the adapter cache. A not-ready
+   *  snapshot (no llm service, adapter-update window) keeps the hook's
+   *  pre-F1 select behavior — the async paths own the live check. */
+  const nameRouteVerdicts = new Set<string>()
+  let nameRouteVerdictsReady = false
+
+  /** One verdict per configured candidate, through the same memoizing live
+   *  check the async paths use (success caches, failure retries later). The
+   *  set swap and the ready flag land together, so the hook never reads a
+   *  half-refreshed snapshot. A config commit between refreshes shows up
+   *  only until the next child's own creation-time rederive re-refreshes. */
+  const refreshNameRouteVerdicts = async (): Promise<void> => {
+    let llm: unknown
+    try {
+      llm = ctx.get('llm')
+    } catch {
+      return
+    }
+    if (llm === undefined || typeof llm !== 'object') return
+    const config = live.current()
+    const verdicts = new Set<string>()
+    for (const route of candidatesOf(config)) {
+      if (await routeRegistered(ctx, route.provider, route.model)) verdicts.add(routeKey(route))
+    }
+    nameRouteVerdicts.clear()
+    for (const key of verdicts) nameRouteVerdicts.add(key)
+    nameRouteVerdictsReady = true
+  }
+
   ctx.on('agent/inbox/claimed', (payload: { agent: Agent }) => {
     const agent = payload.agent
     if (childDepthOf(agent) <= 0) return
@@ -660,6 +698,13 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
       && explicitRouteOf(agent.options, parentRouteOf(ctx, agent)) !== undefined) return
     const byName = decideByName(config, agent)
     if (byName === undefined) return
+    // F1 (R9 audit): never select a mapped route the live check would reject.
+    // The creation path gates through the async check; this sync hook reads
+    // the rederive snapshot — the host awaits agent/created before residency,
+    // so every normally created child has verdicts by the time this fires.
+    // A skip leaves the child its creation route; the first failure's
+    // step-boundary select takes over through the live async check.
+    if (nameRouteVerdictsReady && !nameRouteVerdicts.has(routeKey(byName.route))) return
     const model = agentModelOf(agent)
     if (model === undefined) return
     // S8 (audit Y-6): the synchronous hook must not select a cooling route —
@@ -796,8 +841,14 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
   })
 
   // Adapter cache invalidation + derived-tier self-healing behind a short
-  // merge window (adapter updates can burst).
-  const forgetRegisteredRoutes = (): void => { registeredRoutes.clear() }
+  // merge window (adapter updates can burst). The verdict snapshot clears
+  // with it — not-ready falls the sync hook back to its pre-F1 select until
+  // the debounced rederive lands fresh verdicts.
+  const forgetRegisteredRoutes = (): void => {
+    registeredRoutes.clear()
+    nameRouteVerdicts.clear()
+    nameRouteVerdictsReady = false
+  }
   let adaptersTimer: ReturnType<typeof setTimeout> | undefined
   ctx.on('llm/adapters-updated', () => {
     forgetRegisteredRoutes()
