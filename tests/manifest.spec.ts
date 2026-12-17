@@ -35,8 +35,10 @@ describe('plugin identity manifest (R-02)', () => {
   it('uses a version never published to the install surface (file: reinstalls skip same versions)', () => {
     // The archived dev-history 0.1.0–0.2.5 numbers never reached an installed
     // profile (the public baseline started at v0.0.1 after the repo reset),
-    // so the 0.1.x line is safe for file: installs — the guard narrows to the
-    // versions that actually shipped: 0.0.0-stage…0.0.5 and nothing else.
+    // so the 0.1.x line is safe for file: installs. The guard narrows to what
+    // the registry actually served — registry.npmjs.org (checked 2026-12-18):
+    // 0.0.0-stage…0.0.4 shipped, dist-tags.latest = 0.0.4 — plus 0.0.5,
+    // which has a CHANGELOG line but was never npm-shipped (reserved).
     const published = ['0.0.0-stage', '0.0.1', '0.0.2', '0.0.3', '0.0.4', '0.0.5']
     expect(published, 'bumping into a published version would make file: reinstalls a silent no-op').not.toContain(pkg.version)
   })
@@ -50,7 +52,8 @@ describe('plugin identity manifest (R-02)', () => {
 
   it('stays on the 0.0.x→0.1.x→0.2.x ladder above the orphan baseline (ADR 0004, amended 2026-12-17)', () => {
     // The npm 0.3.0 package is an orphaned accidental publish (2026-10-28),
-    // not part of this product line. The 0.0.x line ran 0.0.2 → 0.0.5; each
+    // not part of this product line. The 0.0.x line ran 0.0.2 → 0.0.4 on npm
+    // (0.0.5 has a CHANGELOG line but never shipped); each
     // user-perceivable batch opens the next minor line per versioning §1b —
     // round 2 (badge removal) opened 0.1.x, round 5 (child-window panel
     // roster) opens 0.2.x. The archived dev-history 0.1.0–0.2.5 numbers

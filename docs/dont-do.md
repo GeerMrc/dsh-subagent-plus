@@ -4,7 +4,7 @@
 
 - **同版本号重打包/降级安装**：pnpm store 按 version 缓存，`rm node_modules/<pkg> + pnpm install` 可能装回旧副本——必须 bump 版本，或 `pnpm store prune + rm -rf node_modules + pnpm install --force`，并用 **grep 安装产物内容**（非仅 MD5 对比本地 lib）确认。（2026-10-26 v0.2.5 事故：本地 lib 新、安装副本旧，MD5 对比两旧同值。）
 - **缺 `dsh.bundle.patch` 清单**：官方插件管理器报"这个包没有声明组合包"并在下次 reconcile 时把包从 bundles 剔除，插件静默卸载。（v0.1.0 事故。）
-- **`@deepseek-ai/dsh-llm` 放 dependencies**：装出与宿主不同的第二实例——放 peerDependencies（范围 `>=0.2.0-rc.1 <0.3.0`），profile 内解析到宿主自身副本。
+- **`@deepseek-ai/dsh-llm` 放 dependencies**：装出与宿主不同的第二实例——放 peerDependencies（范围随宿主线滚动，当前 `>=0.2.0-rc.1 <0.4.0`，须与 `engines.dsh` 同值），profile 内解析到宿主自身副本。
 
 ## 配置与迁移
 

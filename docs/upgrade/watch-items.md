@@ -25,3 +25,9 @@
 ## 消解记录
 
 （官方修复落地并回归通过后，在此记条目：版本、commit、验证人、回归结论。）
+
+## W-03 · 发版预检缺 --tarball 占位扫描模式（登记 2026-12-18，R9 文档治理 F-07(3)，状态 open）
+
+- **现象**：SKILL 模板 `release.yml` 在打包后跑 `node scripts/release-preflight.mjs --tarball <path>` 对**包内产物**做 `<...>` 占位符扫描（模板 :97）；本插件 `scripts/release-preflight.mjs` 仅读 argv[2] 作 tag 名（:58-60），无 `--tarball` 模式。
+- **裁定**：暂不实现（需脚本扩展；现网防护=本地 preflight + CI P7 白名单断言，发布路径上占位符只能由回归引入——发布前 §5 人工门兜底）。价值低、非阻塞。
+- **消解触发器**：任一发布日前扩展 `release-preflight.mjs` 支持 `--tarball`（解包临时目录 + 逐文件 `<...>` 扫描），或 SKILL 模板该步骤语义变化时复核。代码面扩展完成并接入 release.yml 后，在此记录消解。

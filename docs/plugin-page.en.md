@@ -16,6 +16,6 @@ Installed, pick strategy, candidates, and fallback under Subagent Boost; saves t
 
 ## Turning it off and compatibility
 
-**The Plugins page hosts the only off toggle** — off, children fall back to official defaults. Compatible with DSH ≥ 0.2.2 < 0.4; npm name or releases-page tarball install.
+**The Plugins page hosts the only off toggle** — off, children fall back to official defaults. Compatible with DSH ≥ 0.2.2 < 0.4 (engines admits 0.2.0-rc.1 for load only; routing needs 0.2.2+); npm name or releases-page tarball install.
 
 Issues and releases: https://github.com/GeerMrc/dsh-subagent-plus
