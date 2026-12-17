@@ -1,6 +1,8 @@
 # Changelog
 
-## v0.1.0 (2026-12-17) — 徽章退役交还官方表面 · 派生档位自愈 · 插件页详情卡标准化
+## v0.1.0 (2026-12-17) — 徽章退役交还官方表面 · 派生档位自愈 · 琥珀子会话标签 · 插件页详情卡标准化
+
+- **feat(label): 琥珀色子会话模型标签——辨识职能回归官方座位**:真机验收第三轮反馈(用户截图)指出徽章退役后子/主窗口失去视觉区分。官方 `conversation.input.model.label` 槽(single/session/inline,`ModelSelect.renderModelLabel` 官方默认 fallback)接管:子会话触发位标签呈琥珀色 `provider/model`(与切换弹窗同色 token `--dsw-alias-state-warn-primary`,title 悬停全文)——官方折叠态不显示的 provider 前缀随辨识一同回归;主会话与下拉行逐像素复刻官方默认(badge Tag trigger 前置/菜单后置,`Tag` 原语);禁用插件即槽无注册、官方默认零改动回归。类型面:声明包 0.3.0-rc.1 未发布 npm,槽名经插件侧 SlotMap declaration merge + 结构化 owner 视图接入。
 
 - **fix(effort)!: 派生行档位（reasoning effort）空值固化链修复**
   - **现象**：候选配置档位 `medium`，子代理官方模型选择器却显示 `Low`（且 0.3.0 输入栏徽章无档位段）——0.3.0-rc.1 宿主真机测试发现（会话日志取证：seq 4 策略选择 `{sz, medium}` 落盘正确，seq 8 被 by-name 派生行以无档位选择覆写，适配器默认 `low` 物化）。

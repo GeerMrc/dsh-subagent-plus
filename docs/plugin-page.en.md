@@ -8,6 +8,7 @@
 - **Team keyword mapping**: teammates whose names contain a keyword run that route; a 12-row cross-domain template derives by model capability (quality / build / verify families), re-ranked live as candidates change
 - **Capability evaluations**: export a research task to any strong model, paste the scores back — they join the ranking (one-click clear returns to the bundled snapshot)
 - **Health failover**: failed routes cool down and swap at the next step boundary; three-tier takeover (row model → remaining candidates → fallback)
+- **Child-window identity**: a child's input-bar model label tints amber with its provider prefix (e.g. `sz/Qwen3.8-27B-FP8`) — one glance tells a child window from the main session
 
 ## Settings and use
 

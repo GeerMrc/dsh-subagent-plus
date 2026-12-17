@@ -24,7 +24,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { PinConfig } from '../config.js'
 import { loadCatalog, type ModelCatalogResult, type ModelsCatalogResult } from './catalog-load.js'
-import { en, NS, zh } from './locales.ts'
+import { en, NS, zh } from './locales.js'
+import { ModelLabel, MODEL_LABEL_SLOT } from './model-label.tsx'
 import { OfficialLimitsController, type OfficialLimitsValue } from './official-surfaces.ts'
 import { SettingsSectionController, type CatalogPort, type SettingsFormPort } from './settings-controller.js'
 import { UnifiedSaveController } from './unified-save.js'
@@ -57,11 +58,17 @@ export function apply(ctx: Context): void {
     return () => { style.remove() }
   })
 
-  // The child-route badge is retired (2026-12-17 round 2): the official
-  // model selector has owned the child input-bar surface since v0.2.3-alpha.3
-  // (reads the child's own durable modelSelection projection, switchable via
-  // subagents.selectModelByUser), so a parallel badge duplicated the same
-  // route on one row. Strategy provenance still rides the transcript notices.
+  // The parallel input-bar badge is retired (round 2): since host
+  // v0.2.3-alpha.3 the official model selector owns the child input-bar
+  // surface. Round 3 restores the badge's wayfinding role INSIDE the
+  // official seat itself: the model-label slot tints a child's trigger label
+  // amber with the provider-qualified route (the selector's collapsed state
+  // never names the provider). Disabling this bundle removes the
+  // registration and the official default renders untouched.
+  ctx.slots.inject(MODEL_LABEL_SLOT, () => ctx.slots.register({
+    name: MODEL_LABEL_SLOT,
+    locale: NS,
+  }, ModelLabel))
 
   // Settings section: the shared config form owns reads and revision-fenced
   // writes; the catalogue port adapts whichever Remote namespace this host
