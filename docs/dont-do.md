@@ -98,3 +98,8 @@
 - **`$on` 无键校验 ≠ 事件键可随便写**：失效事件注册"仅在新通道检出时"看似防御，实则 `$on` 对未声明键只是挂一个**永不触发的死监听**（0.2.x 宿主上无害），反而丢了旧宿主上 credentials/* 的刷新平价——事件注册面按**语义**无条件注册，类型面靠声明依赖（dsh-credentials 提供事件声明）保编译期合法，而非运行期设防。
 - **桌面 `desktop` profile 由 Electron 独占管理，CLI 不可 dump**：`dsh --profile desktop --dump-config` 拒答（`error: profile "desktop" is managed exclusively by the Electron application`），沙箱规程的组合断言在桌面上不可用——桌面组合面验证只能在 Electron 应用内完成（重启后 GUI 实测）；沙箱断言用独立 home 组合 web 模板 profile 替代（`--from-default-profile web`）。且运行中的桌面应用不热重载组合：`plugin add` 换包后**必须重启应用**才装载新版本。
 - **本地 pnpm 11 系跑不起来的第一怀疑是 shell Node 版本**：`ERR_UNKNOWN_BUILTIN_MODULE (node:sqlite)` = Node < 22.13（pnpm 11 依赖内建模块）——不是仓的问题也不是 pnpm 的问题；宿主内嵌 node（`/Applications/DeepSeek Harness.app/.../dependencies/node/bin/node`，v24.22.3）PATH 前插即可，勿动仓。
+
+## 平台表面接管与辨识职能（v0.1.0 第二/三轮沉淀，2026-12-17）
+
+- **官方接管一个表面后，先审它覆盖的是"信息"还是"全部职能"再撤自家实现**：徽章按"信息冗余"定级移除（官方 0.3.0 选择器确实显示子代理路由），但用户真机验收暴露它的第二职能——**窗口辨识（wayfinding）**——没有被官方覆盖，撤除后子/主窗口失去视觉区分。信息可以重复，职能不可：撤一个 UI 元素前列出它的全部职能（信息/辨识/交互入口），逐项找官方接手者，找不到的职能要么保留要么迁移到官方扩展点。预防：接管审计的"官方是否已提供同类表面"检查项必须覆盖职能维度而非仅信息维度。
+- **宿主留下的扩展点优先于平行 UI**：恢复辨识职能的正路不是把徽章加回来（与官方选择器同栏相邻又成双显示），而是官方自带的 `conversation.input.model.label` 槽（single/session/inline，`renderSlot` 带 fallback）——插件注册即接管标签渲染、禁用即官方默认零改动回归，对称交还天然成立。single 槽无 null 回退（注册者渲染一切会话），非目标形态须在组件内**复刻官方默认**（badge Tag 的 trigger 前置/菜单后置规则；声明包类型面不可得时经结构化 owner 视图 + declaration merge 接入）。
