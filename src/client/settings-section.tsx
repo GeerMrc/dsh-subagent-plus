@@ -967,7 +967,7 @@ function routeFromValue(source: readonly RouteOption[], value: string): RouteOpt
   return source.find(route => route.provider === provider && route.model === model) ?? null
 }
 
-/** Bind factory closing over the controllers, mirroring the badge registration. */
+/** Bind factory closing over the controllers, so the section registers as one slot entry. */
 export function bindSettingsSection(controller: SettingsSectionController, limits: OfficialLimitsController, save: UnifiedSaveController) {
   return function BoundSettingsSection(props: PropsLocale<typeof NS>) {
     return <SettingsSection {...props} controller={controller} limits={limits} save={save} />
