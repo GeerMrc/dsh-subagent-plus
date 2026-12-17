@@ -1,0 +1,22 @@
+# R9 全面系统性审核——三路独立审计合并差距报告(2026-12-18)
+
+> 用户裁定 R9-0(发布暂缓):发布前按 dsh-plugin-dev 规范对 v0.2.0 做全量复审。三路独立审计(宿主半区/客户端半区/文档与治理)已完成;本报告合并分级,整改清单经独立审核后呈人工批准。基线:插件 v0.2.0(44a59dd+5fa5921 工作树净),宿主 0.3.0-rc.1 实源逐点核验。
+
+## 总判定
+
+- **无 P0/P1**。三路一致:代码合同面(事件键/槽契约/生命周期/并发/处置对称)对 0.3.0-rc.1 源逐点合规;文档可信度高(README 14 行矩阵逐条溯源命中,治理链自洽)。
+- **P2×2**(行为性缺陷,值得修复):
+  - **H-F1(宿主)**:by-name 层的 failOpen 注册检查在 0.2.2+ 宿主创建序下失守——注册检查挂在 `agent/created` 异步路径,但宿主先 await `agent/created` 后才注册子代理名(`manager.ts:1095` 晚于 `agents.create()` 返回),创建期 `namesOf` 必 UNAUTHORIZED→检查从不运行;真正执行 by-name 选路的 `agent/inbox/claimed` 同步钩子只查健康不查注册→**退役/ghost 路由的映射行仍会被 select**,首个请求 NO_ADAPTER(能否自愈取决于失败路径形态)。复现场景与修复选项见审计原文。
+  - **C-1(客户端)**:model-label 非目标形态(带徽章模型在主会话 trigger/menu)未逐像素复刻官方默认——`resolveBadgeText` 硬编码取 `en`,而官方经注入面 `resolveText: ctx.locale.resolveText`(走活动语言回退链)——zh 环境下官方徽章显示「推荐」、插件显示 "Recommended"。**正解已核实**:官方 `ModelSelectInjected.resolveText` 即 `ctx.locale.resolveText`(ui-model-selection/index.ts:191),槽 owner 无此字段——但我们的注册可自带 `inject` 工厂闭包携带解析器(`ctx.get('locale')` 惰性),组件经 `InjectFace` 收 `useResolveText`;连带 C-2(徽章几何:官方 `.badgedName` inline-flex gap4px/名称 ellipsis/Tag flex:none 三规则,我们用空格文本节点连接)同笔以 PAGE_STYLE_CSS 复刻。
+- **P3×21**(精度/残余/覆盖面,分批清):
+  - 宿主:F2 effort memo 终身空档残余(已知,测试明示接受)、F3 凭据族失败码缺口(MISSING_CREDENTIAL/ACCOUNT_SIGN_IN_REQUIRED/ACCOUNT_TOKEN_INVALID 未入冷却表)、F4 legacyDiff 注释实参反写(代码正确有测试钉)、F5 手改文档重复路由双权重、F6 目录查询无超时/永久重复(已知取舍)。
+  - 客户端:C-2 徽章几何(随 C-1 同笔)、C-3 done 行时间回退与官方分叉(max 形套了 done)、C-4 名册行无时钟(dock 态年龄冻结;官方 1s/相对节拍)、C-5 目录加载中失效被丢(无 dirty 锁存)、C-6 save 文案 $ 序列替换风险(应改 t 参数形态)。
+  - 文档/治理:F-01 published 注释失准(0.0.5 从未 npm 发布——列表保守正确,注释混两态)、F-02 README latest 陈旧(现 0.0.4)、F-03/F-04 en 镜像小分叉、F-05 D15 编号撞号、F-06 卡片下界与 engines 分叉未声明、F-07 workflow 守卫覆盖缺口(对照技能模板缺 locale 断言)、F-08 AGENTS 阶梯同笔义务未写明、F-09 dont-do 引文过期、F-10 文档版本戳陈旧、F-11 breakage.md 冻结件无订正脚注。
+- **覆盖缺口**(三路合计 12 项,择承险者优先):F1 宿主序路径无测试、by-name memo 档位漂移未测、凭据族码无用例、random/priority 未走过宿主接线层、防抖处置路径未测、boot 拒载路径未测、组件级渲染测试缺失(现依赖源断言)、warmRoster 无测试、done 时间回退未测、并发失效未测、$ 序列未测、EMPTY_STATUSES 回退仅源断言。
+
+## 整改批次建议(待人工批准后执行)
+
+- **批次 A(行为修复,P2+高值 P3)**:A1=H-F1 by-name 注册门修复(inbox/claimed 钩子查注册缓存或 failOpen 降级不 select,含负缓存预热);A2=C-1+C-2 徽章官方复刻注入工厂+CSS 三规则+测试更新;A3=C-3 done 时间回退对齐官方;A4=F3 凭据族三码入表(含 strategy.md/测试同步);A5=F5 候选去重;A6=F4 注释修正。
+- **批次 B(健壮性/体验 P3)**:B1=C-5 dirty 锁存;B2=C-6 t 参数化;B3=C-4 名册时钟(镜像官方节拍);B4=F6 目录查询超时+空档哨兵(与 F2 memo 重物化联动评估);B5=F2 by-name memo 档位重物化(失败触发路径最小版)。
+- **批次 C(文档/治理清一色)**:F-01/F-02/F-05(发布前必清)+F-03/F-04/F-06/F-08/F-09/F-10/F-11+F-07(workflow 补断言)。
+- **批次 D(覆盖缺口补测,随对应批次同笔)**:D1=F1 宿主序用例;D2=凭据码用例;D3=组件级渲染测试骨架(RosterSection/LineageTitle/ModelLabel 最低集);D4=其余源断言→行为测试升级(渐进,不阻塞)。
