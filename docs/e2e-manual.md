@@ -1,6 +1,6 @@
 # 隔离回归测试手册 / Isolated regression manual
 
-在独立测试 profile（端口 8917）与专用临时工作区中端到端验证插件双半边，生产 profile 零接触。每次 DSH 上游升级后（配合 docs/upgrade.md §3 的升级检测三步流程）或插件改动后执行。
+在独立测试 profile（端口 8917）与专用临时工作区中端到端验证插件双半边，生产 profile 零接触。每次 DSH 上游升级后（配合 docs/upgrade.md §3 的升级检测三步流程，**升线轮次先过 `docs/upgrade/watch-items.md` 观察项登记簿——宿主域两案(forge 停更告警/窄窗跳入面板)的触发器命中即按条目回归清单核验**）或插件改动后执行。
 
 ## 1. 前置
 
