@@ -32,4 +32,11 @@
 
 ## 整改终态达成
 
-<!-- B9′ 完成时回填:四步证据 -->
+**达成(2026-12-17)**,四步证据:
+
+1. **初筛归零**:`legacy-diagnose.mjs --host 0.3.0-rc.1` **exit 0**(9efabba 后复跑);核销台账——**已修**:R2-G1 徽章移除(9efabba:badge.tsx/styles.ts 删除、badgeRoute+6 用例摘除、badge.aria 双语键同笔、注册块+导入行、showNoticeHelp 语义更新、11 文档面)/R2-G2 effort 链(D1 空结果不缓存+D3 步边界档位刷新,3 新测试用例)/R2-G3 卡标准化(补设置与使用段+合关闭兼容+footer+差异化 tagline)/B5 版本 0.1.0+CHANGELOG 四要素+manifest 双护栏同笔(A3 BLK-1+重号护栏按裁定改写);**有意偏离**:R2-O3 派生模板分层(test 族 lowest)为 ADR 0013/0014 设计内——已在 CHANGELOG 与卡中澄清;**挂账**:R2-O5 五项 SPEC 增强(SPEC 积压)、F-D watch item、K10 三项既有。
+2. **补装验证**:空集注记(本批无补装件)。
+3. **门序绿**:typecheck(双 tsconfig)exit 0 → build(tsc+tsdown 225.73 kB)exit 0 → test **387/387**(基线 391−徽章 6+effort 3−护栏净变化)。
+4. **工作树干净**:9efabba 后 `git status --short` 净;本批零依赖变化(pnpm-lock.yaml 未动,注记)。
+
+待 Gate B′ 独立审核(B7)复核后进沙箱。
