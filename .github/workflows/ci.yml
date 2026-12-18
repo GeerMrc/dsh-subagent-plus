@@ -23,3 +23,19 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run build
       - run: pnpm test
+      # Working-tree secret-pattern scan (R13, template ci.yml parity): a hit
+      # is a candidate, never a verdict — the fix for a real secret is
+      # rotate-and-rewrite, not silent cleanup.
+      - name: Secret-pattern scan (working tree)
+        run: |
+          if [ ! -f scripts/scan-secrets.mjs ]; then echo 'SKIP: secret-pattern scan (scripts/scan-secrets.mjs not copied into this repo)'; exit 0; fi
+          node --input-type=module -e '
+            import { execFileSync } from "node:child_process"
+            import { readFileSync } from "node:fs"
+            import { scanText } from "./scripts/scan-secrets.mjs"
+            const files = execFileSync("git", ["ls-files", "README*", "docs", "locale", "src", ".github"], { encoding: "utf8" }).split("\n").filter(Boolean)
+            const hits = []
+            for (const f of files) for (const h of scanText(readFileSync(f, "utf8"))) hits.push(`${f}: [${h.family}] line ${h.line}: ${h.text}`)
+            if (hits.length > 0) { console.error(hits.join("\n")); console.error(`secret-pattern scan: ${hits.length} candidate hit(s) — LOCATORS, not verdicts; a real secret is rotate-and-rewrite, never silent cleanup`); process.exit(1) }
+            console.log("secret-pattern scan: clean")
+          '
