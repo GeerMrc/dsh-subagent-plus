@@ -5,7 +5,10 @@ import {
   cardHeaderRowStyle,
   headerActionsStyle,
   resetButtonStyle,
+  routeSelectStyle,
+  selectStyle,
 } from '../../src/client/settings-styles.js'
+import { en } from '../../src/client/locales.js'
 
 /**
  * Settings-card layout guards (R10, EN header overflow): the Team header
@@ -73,5 +76,39 @@ describe('settings layout guard: the two action headers (R10)', () => {
     const block = blockFrom('<h4 id="dsmp-routes"')
     expect(block, 'the auto-margin group owns the free space; a spacer would fight it').not.toContain('flex: 1')
     expect(block).toContain('headerActionsStyle')
+  })
+})
+
+describe('settings layout guard: select footprint ceiling (R10-2, cross-locale grid)', () => {
+  it('every auto-width select caps at the official enum-picker width and ellipsizes', () => {
+    // The official enum-picker ceiling: max-width 240 + ellipsis + hover
+    // reveal; the opened list always shows full text. Without the cap an EN
+    // option string stretched its select ~2x the zh width.
+    for (const style of [selectStyle, routeSelectStyle]) {
+      expect(style.maxWidth).toBe(240)
+      expect(style.overflow).toBe('hidden')
+      expect(style.textOverflow).toBe('ellipsis')
+      expect(style.whiteSpace).toBe('nowrap')
+    }
+  })
+
+  it('the strategy select carries its full current value on the hover title', () => {
+    const block = blockFrom("aria-label={t('strategy.label')}")
+    expect(block).toContain('title={t(STRATEGY_KEYS.find')
+  })
+
+  it('EN strategy option labels carry no parenthetical duplicated by the ⓘ help', () => {
+    // De-redundancy, not abbreviation: the ⓘ (strategy.help / pinnedRouteHelp)
+    // already explains every strategy and the empty-pin behavior — the option
+    // labels stay short so no locale can stretch the shared footprint grid.
+    for (const key of ['strategy.pinned', 'strategy.round-robin', 'strategy.random', 'strategy.priority'] as const) {
+      expect(en[key], `${key} must stay parenthetical-free`).not.toMatch(/[（(]/)
+    }
+    expect(en['strategy.pinnedPlaceholder']).toBe('Pick a pinned model…')
+  })
+
+  it('the EN defaults hint stays inside the anti-bloat ceiling', () => {
+    expect(en['byname.defaultsHint'].length, 'the zh hint is ~110 chars; the EN ceiling keeps the text block near parity')
+      .toBeLessThanOrEqual(260)
   })
 })

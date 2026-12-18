@@ -50,14 +50,25 @@ export const inputStyle = {
 
 /* Compact inline select (the dsh-websearch form): auto width so the box hugs
    its content, 32px tall, chevron tucked at the right edge. */
+/** Enum select (R10-2): the closed box caps at the official enum-picker
+ *  width (ModelsSection.module.css `select.input { max-width: 240px }` — "a
+ *  field-width dropdown reads as a text field") and ellipsizes with the full
+ *  value on the hover title — the option list itself always shows full text.
+ *  Before the cap an EN option string stretched the select ~2x its zh width,
+ *  breaking the card's cross-locale footprint grid; the cap is the durable
+ *  floor, copy de-redundancy the immediate relief. */
 export const selectStyle = {
   ...inputStyle,
   width: 'auto',
   minWidth: 0,
+  maxWidth: 240,
   height: 32,
   margin: 0,
   appearance: 'none',
   WebkitAppearance: 'none',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
   paddingRight: 24,
   backgroundImage: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2381858C\' stroke-width=\'2.4\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpolyline points=\'6 9 12 15 18 9\'/%3E%3C/svg%3E")',
   backgroundRepeat: 'no-repeat',
@@ -254,10 +265,13 @@ export const settingsCss = `
 `
 
 /** Route select: compact box (the closed value truncates with an ellipsis);
- *  the full route name rides the hover tooltip and option titles. */
+ *  the full route name rides the hover tooltip and option titles. R10-2: the
+ *  cap tightens 280→240 to the official enum-picker width, so the EN
+ *  placeholder ("Pick a pinned model…" post-trim) and zh boxes share one
+ *  footprint ceiling. */
 export const routeSelectStyle = {
   ...selectStyle,
-  maxWidth: 280,
+  maxWidth: 240,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',

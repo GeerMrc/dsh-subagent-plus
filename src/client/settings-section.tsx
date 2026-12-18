@@ -591,6 +591,7 @@ function EditorRoutes(props: EditorProps) {
             style={selectStyle}
             value={draft.strategy}
             aria-label={t('strategy.label')}
+            title={t(STRATEGY_KEYS.find(([id]) => id === draft.strategy)?.[1] ?? 'strategy.label')}
             onChange={event => { controller.setStrategy(event.target.value as StrategyId) }}
           >
             {STRATEGY_KEYS.map(([id, key]) => <option key={id} value={id}>{t(key)}</option>)}
