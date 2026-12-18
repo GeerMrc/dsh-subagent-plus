@@ -68,7 +68,7 @@ describe('settings layout guard: the two action headers (R10)', () => {
     // The reset button rides INSIDE the group: outside it, it is the one
     // unwrapped child the pre-R10 row squeezed hardest.
     const groupStart = block.indexOf('headerActionsStyle')
-    const resetAt = block.indexOf(`aria-label={t('byname.resetFull')}`)
+    const resetAt = block.indexOf(`aria-label={t('byname.reset')}`)
     expect(resetAt).toBeGreaterThan(groupStart)
   })
 
@@ -113,35 +113,45 @@ describe('settings layout guard: select footprint ceiling (R10-2, cross-locale g
   })
 })
 
-describe('settings layout guard: Team action buttons are one word, full phrase on hover (R12)', () => {
+describe('settings layout guard: Team action buttons — one precise word, hint-only hover (R12, user correction)', () => {
   /**
-   * The four Team header buttons were the last cross-locale footprint gap:
-   * EN two-to-three-word labels stretched the group to ~455px (a nearly
-   * full-row ribbon) against the zh cluster's ~285px. Buttons never truncate
-   * (official idiom), so EN shortens to one word and the full phrase moves
-   * to the hover title + aria-label — the user's own proposal.
+   * The four Team header buttons carry one precise EN word each (the zh
+   * 4-char labels are their own compact form); a semantically complete word
+   * needs NO hover replay of the full phrase, so the hover title keeps only
+   * the state/semantic hints those words cannot hold (disabled reason, KB
+   * date, paste format, import count) — the same shape in both locales, per
+   * the user's ruling. The *Full echo keys are gone entirely.
    */
-  const BUTTONS = [
-    { short: 'byname.reset', full: 'byname.resetFull', word: 'Restore', phrase: 'Restore defaults' },
-    { short: 'byname.research.export', full: 'byname.research.exportFull', word: 'Export', phrase: 'Export research' },
-    { short: 'byname.research.import', full: 'byname.research.importFull', word: 'Import', phrase: 'Import evaluation' },
-    { short: 'byname.research.source', full: 'byname.research.sourceFull', word: 'Scores', phrase: 'Scoring source' },
+  const BUTTON_WORDS = [
+    { key: 'byname.reset', word: 'Restore' },
+    { key: 'byname.research.export', word: 'Export' },
+    { key: 'byname.research.import', word: 'Import' },
+    { key: 'byname.research.source', word: 'Scores' },
+  ] as const
+  const FULL_ECHO_KEYS = [
+    'byname.resetFull',
+    'byname.research.exportFull',
+    'byname.research.importFull',
+    'byname.research.sourceFull',
   ] as const
 
-  it('EN button labels are single words and the full phrases live beside them', () => {
-    for (const { short, full, word, phrase } of BUTTONS) {
-      expect(en[short]).toBe(word)
-      expect(en[full]).toBe(phrase)
+  it('EN button labels are single words and no full-phrase echo keys exist', () => {
+    for (const { key, word } of BUTTON_WORDS) expect(en[key]).toBe(word)
+    for (const key of FULL_ECHO_KEYS) {
+      expect(Object.keys(en), `${key} was the hover-replay crutch a precise word does not need`).not.toContain(key)
+      expect(section).not.toContain(`'${key}'`)
     }
   })
 
-  it('every Team button reveals its full phrase on hover and to screen readers', () => {
-    for (const { full } of BUTTONS) {
-      expect(section, `${full} must ride the aria-label`).toContain(`aria-label={t('${full}')}`)
-    }
-    // The hover title leads with the full phrase, then the existing hint.
-    for (const full of ['byname.research.exportFull', 'byname.research.importFull', 'byname.research.sourceFull', 'byname.resetFull']) {
-      expect(section).toContain(`\${t('${full}')} — `)
-    }
+  it('hover titles carry the state/semantic hints only — the zh shape, no EN-only replay', () => {
+    // Reset: the disabled-why vs the active hint, unprefixed.
+    expect(section).toContain("t('byname.resetIdle') : t('byname.resetHint')")
+    // Export: the KB-snapshot date; Import: the paste-format panel hint.
+    expect(section).toContain("title={t('byname.research.hint')")
+    expect(section).toContain("title={t('byname.research.importTitle')}")
+    // Source: the import-count/empty state.
+    expect(section).toContain("t('byname.research.sourceCount')")
+    // And no composed full-phrase prefix anywhere.
+    expect(section).not.toContain("} — ${t('")
   })
 })

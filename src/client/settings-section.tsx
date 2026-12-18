@@ -636,12 +636,12 @@ function EditorRoutes(props: EditorProps) {
                       className={resetFlash.label === undefined ? 'dsmp-hover' : 'dsmp-hover dsmp-flash'}
                       style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8, ...(draft.nameMapDefaults && draft.nameMap.length === 0 ? { opacity: 0.45, cursor: 'default' } : {}) }}
                       disabled={draft.nameMapDefaults && draft.nameMap.length === 0}
-                      title={`${t('byname.resetFull')} — ${draft.nameMapDefaults && draft.nameMap.length === 0 ? t('byname.resetIdle') : t('byname.resetHint')}`}
-                      aria-label={t('byname.resetFull')}
+                      title={draft.nameMapDefaults && draft.nameMap.length === 0 ? t('byname.resetIdle') : t('byname.resetHint')}
+                      aria-label={t('byname.reset')}
                       onClick={() => { controller.resetNameMapDefaults(); resetFlash.flash(t('byname.resetDone')) }}
                     >{resetFlash.label ?? t('byname.reset')}</button>
-                    <button type="button" aria-label={t('byname.research.exportFull')} className={exportFlash.label === undefined ? 'dsmp-hover' : 'dsmp-hover dsmp-flash'} style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8 }} title={`${t('byname.research.exportFull')} — ${t('byname.research.hint').replace('{date}', String(KB_AS_OF))}`} onClick={() => { void exportResearch() }}>{exportFlash.label ?? t('byname.research.export')}</button>
-                    <button type="button" aria-expanded={importOpen} aria-label={t('byname.research.importFull')} className={importFlash.label === undefined ? (importOpen ? 'dsmp-hover dsmp-open' : 'dsmp-hover') : 'dsmp-hover dsmp-flash'} style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8 }} title={`${t('byname.research.importFull')} — ${t('byname.research.importTitle')}`} onClick={() => { setImportOpen(!importOpen); setImportError(undefined); if (!importOpen) setSourceOpen(false) }}>{importFlash.label ?? t('byname.research.import')}</button>
+                    <button type="button" aria-label={t('byname.research.export')} className={exportFlash.label === undefined ? 'dsmp-hover' : 'dsmp-hover dsmp-flash'} style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8 }} title={t('byname.research.hint').replace('{date}', String(KB_AS_OF))} onClick={() => { void exportResearch() }}>{exportFlash.label ?? t('byname.research.export')}</button>
+                    <button type="button" aria-expanded={importOpen} aria-label={t('byname.research.import')} className={importFlash.label === undefined ? (importOpen ? 'dsmp-hover dsmp-open' : 'dsmp-hover') : 'dsmp-hover dsmp-flash'} style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8 }} title={t('byname.research.importTitle')} onClick={() => { setImportOpen(!importOpen); setImportError(undefined); if (!importOpen) setSourceOpen(false) }}>{importFlash.label ?? t('byname.research.import')}</button>
                   </>
                 )
                 : null}
@@ -657,12 +657,12 @@ function EditorRoutes(props: EditorProps) {
                   <button
                     type="button"
                     aria-expanded={sourceOpen}
-                    aria-label={t('byname.research.sourceFull')}
+                    aria-label={t('byname.research.source')}
                     className={sourceOpen ? 'dsmp-hover dsmp-open' : 'dsmp-hover'}
                     style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8 }}
-                    title={`${t('byname.research.sourceFull')} — ${(draft.capabilityOverrides?.length ?? 0) > 0
+                    title={(draft.capabilityOverrides?.length ?? 0) > 0
                       ? `${t('byname.research.sourceCount').replace('{n}', String(draft.capabilityOverrides.length))} · ${t('byname.research.cleared')}`
-                      : t('byname.research.sourceEmpty')}`}
+                      : t('byname.research.sourceEmpty')}
                     onClick={() => { setSourceOpen(!sourceOpen); if (!sourceOpen) { setImportOpen(false); setImportError(undefined) } }}
                   >{t('byname.research.source')}</button>
                 )
