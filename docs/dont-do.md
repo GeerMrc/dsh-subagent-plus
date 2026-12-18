@@ -134,3 +134,8 @@
 - **本地 `npm view` 会喂镜像陈旧数据**：核数必须直查 `https://registry.npmjs.org` 的 packument（R9 实例：本地 view 报 0.0.3/latest，实况 0.0.4——审核环节当场踩到，险些按错数据改 F-01/F-02）。
 - **同步宿主钩子查不了异步注册表**：同步钩子（inbox/claimed）内不能 await 活检查——要么「先缓存判定再进钩子」（在宿主 await 链保序的 rederive 内算好 verdict 快照），要么钩子跳过该动作交步边界活检查（R9 A1 模式）。
 - **InjectFace 仓位映射**：注入工厂的 plain 成员直传为 prop，仅 `hooks:`/`keyedHooks:` 仓映成 `use*`（R9 A2 险错：resolveText 误挂 hooks 会在运行时炸——hooks 仓期望 HostObservable/工厂）。注册声明 `locale: NS` 才能随语言切换重渲。
+
+## 布局与双语验收（R10 沉淀，2026-12-18）
+
+- **布局验收必须双语闭环**：客户端布局/样式变更的验收必须 zh+en 双渲染面各走一遍并记录关闭——历轮 zh-only 验收让 en 头部溢出穿越九轮（en 标签普遍 2-4x zh 字宽，zh 恰好放得下不等于布局正确）。e2e-manual ⑦ 号硬步承载。
+- **语言长度类结构问题取结构解**：文字缩减是有限弹药——M/N 轮已把标题/标签/内边距/flash 文案缩尽仍差 ~60px；正解是官方 idiom 的结构修复（行 wrap+按钮 nowrap+行动组整组迁移），"再缩一点文案"是把结构债留给下个语言。
