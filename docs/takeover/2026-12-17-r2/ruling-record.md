@@ -156,3 +156,4 @@
 - **发布后三验**:registry 0.2.0 上架 `latest=0.2.0`(传播约 50 秒,先以 curl 直查端点判明为传播延迟非发布失败);tarball URL HTTP 200;npm `dist.shasum fea8350f…59cdc9` 与 GitHub Release 资产逐字节一致(179777 B,非 draft)。
 - **同笔收账**:manifest.spec 已发版本表 += 0.2.0 并立「休止态」豁免(released 树休于自发布号为合法态;resting 随发布同步,漏更即红——与 CHANGELOG 锁步测合力强制下批先 bump 再改树)。
 - **后续(用户指令)**:桌面客户端本地目录安装→npm 仓规范安装替换,使后续版本可在桌面客户端一键自动更新。
+- **裁定 P-3(桌面替换执行+镜像滞后事故四要素)**:remove+残迹清扫后 registry 源首次无版本号 `add` 解析出 **0.0.4** 陈旧 latest——根因=`~/.npmrc` 钉 npmmirror(pnpm 生效值)+镜像未同步刚发布的 0.2.0;立即移除错误版本,改**精确版本号** `add dsh-subagent-plus@0.2.0`(env 强制 npmjs.org),以档案锁档 integrity 与 `registry.npmjs.org dist.integrity` 逐字节一致终裁 ✓。依赖记录形态 `"dsh-subagent-plus": "0.2.0"`(registry 精确号)与档内其他 registry 源插件(websearch `0.2.4`/mm-resilience `0.0.3`)同式,桌面端一键更新解析面就绪。生产树指纹终验:headerActionsStyle×4/TIER_LOOKUP_TIMEOUT_MS×2/CHANGELOG 2026-12-19/strategy.md UNKNOWN 行全对——与发布物一致。沉淀入 dont-do「发布日安装与镜像滞后」。
