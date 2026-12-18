@@ -100,7 +100,7 @@
 
 - **裁定 R9-1(三路审计合并分级)**:宿主/客户端/文档三路独立审计完成,合并分级 `r9-audit-findings.md`——无 P0/P1;**P2×2**(H-F1 by-name 同步钩子不查注册、C-1 徽章多语言解析锁 en)+**P3×21**+覆盖缺口 12 项。三路原始件+整改清单独立审核原始件补归档(`r9-audit-{host,client,docs}.md`/`r9-remediation-review.md`,agent 输出逐字冻结)——补上治理链悬空输入(独立审核点名的缺口)。
 - **裁定 R9-2(独立审核修正四处修复设计后人工批准)**:审核(96 次源核验)否决/修正——A5 缝隙由 materializeConfig 移 candidateRoutes(原缝隙会抹「重复路由拒载」契约);A2 resolveText 为 plain prop 非 hooks(InjectFace 仅 hooks 仓映 use*);B4 哨兵独立表不入 tierCache(该缓存仅存已结算档位);B5 载重门=仅默认档模式(存储行空档=用户故意选择)。A1 四条约束性修正(独立 verdict map/llm 缺席降级保现行为/candidatesOf 范围/D1 宿主序专测)。清单呈人工,**用户批准「按计划推进」**。
-- **裁定 R9-3(整改执行,逐批红→绿)**:T1-T12 全部落地(提交链 7e4464c→cc1baeb,每批证据见 r9-audit-findings.md 台账):2×P2+行为面 P3×4+健壮性 P3×5+文档治理 P3×11+补测(D1/D2/竞态/$ 序列/tick/漂移/超时/门禁/gate 全数同笔)。关键红证:F1 旧码 claimed 实选未注册路由 1 次(bug 复现);B4 旧码挂起查询测试超时 3011ms(bug 本体);C 批 registry.npmjs.org 直查核数(镜像陈旧陷阱避开);卡高度代理当场拦截首个 engines 披露措辞(扩展守卫有效性实证)。全量 test **484/484**+双 tsconfig typecheck 绿;版本维持 0.2.0 折入。
+- **裁定 R9-3(整改执行,逐批红→绿)**:T1-T12 全部落地(提交链 7e4464c→cc1baeb,每批证据见 r9-audit-findings.md 台账):2×P2+行为面 P3×4+健壮性 P3×5+文档治理 P3×11+补测(D1/D2/竞态/$ 序列/tick/漂移/超时/门禁/gate 全数同笔)。关键红证:F1 旧码 claimed 实选未注册路由 1 次(bug 复现);B4 旧码挂起查询测试超时 3011ms(bug 本体);C 批 registry.npmjs.org 直查核数(镜像陈旧陷阱避开);卡高度代理当场拦截首个 engines 披露措辞(扩展守卫有效性实证)。全量 test **486/486**+双 tsconfig typecheck 绿;版本维持 0.2.0 折入。
 - **裁定 R9-4(D4 渐进清单具名化)**:五项补测(warmRoster/boot 拒载/防抖 dispose/random+priority 接线/EMPTY_STATUSES)具名入 r9-audit-findings.md,渐进不阻塞;W-03(--tarball 占位扫描)按审核裁定降级 watch-item 登记。
 - **dont-do 四教训(R9 沉淀)**:见 dont-do.md「独立审核与审计方法论」节。
 - **发布裁定**:仍暂缓(R9-0 维持);整改完成后发布与否**另裁**——若行,按 R8 终检所记流程(发布门预检→独立审核→--no-ff→main→tag)执行。
@@ -139,3 +139,9 @@
 - **版本门第 9 项声明(撞号,versioning §5 item 9)**:本插件版本阶梯**独立导出,非宿主版本同步**——插件 0.2.0 与 engines/peer 区间字面覆盖的宿主 0.2.x 线(下界 0.2.0-rc.1)构成 major.minor 数值巧合,纯属独立 semver 线的偶合;插件版本不跟随 DSH 宿主版本(AGENTS.md 版本策略常设条款的本记录形态)。
 - **版本门第 10 项(重号)**:0.2.0 复用归档开发史区间号——既有裁定 R5-6(见本文件 2026-12-17 记录:「0.2.0 复用归档开发史区间号,npm 从未发布(published-list 守卫证)」),R6-6/R7-3 重申;本轮不重裁,仅引用。CHANGELOG 中 2026-10-26 的 `## 0.2.0` 为归档开发史条目(重号机械面),按 R5-6 裁定接受。
 - **R9 复核续跑状态**:配额重置后原上下文续跑(T1/T2 已 SOUND,补 T3→T13+机械门);完成后另行追记。
+
+## 追记:R9 独立复核完成闭环(2026-12-19,T9 终报)
+
+- **复核终报**:R9 整改 13 批(7e4464c→444df60)逐批全 **SOUND**——四处审核修正设计(A5 缝隙/A2 plain-prop/B4 哨兵独立/B5 默认档门)与两个 P2(F1 钩子门禁时序、C-1 解析器官方同式)全部按批准形态落地;断言零削弱(全 R9 范围 0 删 it/0 删 expect);llm 缺席双源用例、NO_CREDENTIAL_STORE ignore、拒载契约、registeredRoutes 语义零回归。**R9 至此闭环。**
+- **复核揪出两处文档瑕疵,同笔修正**:①strategy.md 凭据段插入位置割裂失败分类表(UNKNOWN 行成孤儿)——段落移至表后;②「484/484」陈旧计数三处(CHANGELOG/r9-audit-findings/ruling-record:103)订正为 486/486(T12 自身 2 测已越 484;冻结原始件不动)。
+- **复核建议项**:T10「abort superseded generations via deriveGeneration」为审核可选项,8s race 已达同一 hang-free 不变量——复核确认实现与批准文本一致,无需补。

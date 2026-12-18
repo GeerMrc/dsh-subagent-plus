@@ -36,7 +36,7 @@
 - **T9/B5** commit 4b6a743:memo 无档位+默认档模式按名重匹配刷新路由;存储行故意空档门禁同笔钉死。红证:旧码同子步边界重选无档位。
 - **T10/B4** commit 6cdaf53:resolveModelInfo 传 AbortSignal+8s race 超时+60s 限时哨兵表(adapters-updated 双清,弃查询 late-rejection 吸收)。红证:旧码挂起查询测试超时 3011ms(bug 本体)。
 - **T11/C 批** commit 1fb72e6:11 项全清(registry.npmjs.org 直查核数 0.0.4/latest;D15→D18 让位重编;en 配置块补 nameMapDefaults;双语卡 engines 披露——高度代理当场拦截首个 en 措辞,瘦身回预算内;release.yml P7 补 locale+client 断言;--tarball 扫描降级 W-03)。
-- **T12/D 批**:badgedNameOrder 纯函数提取+测试(徽章排序官方序,零 DOM);全量 484/484 绿。
+- **T12/D 批**:badgedNameOrder 纯函数提取+测试(徽章排序官方序,零 DOM);全量 486/486 绿。
 
 ### D4 命名补测清单(渐进,不阻塞发布;防匿名蒸发)
 
@@ -49,4 +49,4 @@
 ## 治理结论
 
 - 版本维持 0.2.0 折入(未发布;registry latest=0.0.4 直查证实)。发布仍暂缓,另裁。
-- 全部整改经独立红→绿硬证;全量 484/484+双 tsconfig typecheck 绿;沙箱/换装/真机复验按批准计划门序另行执行。
+- 全部整改经独立红→绿硬证;全量 486/486+双 tsconfig typecheck 绿;沙箱/换装/真机复验按批准计划门序另行执行。

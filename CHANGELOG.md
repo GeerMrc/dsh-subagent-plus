@@ -27,7 +27,7 @@
   - **fix(host) memo 档位重物化（B5）**：无档位窗口期铸成的 by-name memo 此前终身钉死空档——命中时按自身关键词重匹配当前派生行刷新路由，仅默认档模式（存储行空档=用户故意选择，门禁同笔钉死）。
   - **fix(strategy/roster/client) P3 行为批**：凭据族三码入冷却表（ACCOUNT_SIGN_IN_REQUIRED/ACCOUNT_TOKEN_INVALID/MISSING_CREDENTIAL；NO_CREDENTIAL_STORE 有据排除）；候选重复路由选择视图去重（首现胜，拒载契约不动）；名册 done 行时间对齐官方三分支；名册年龄官方三态时钟（1s/30s/无 timer）；目录加载中失效 dirty 锁存尾随重跑；save.* 文案 t 参数化（$ 序列风险消除）；legacyDiff 注释实参订正。
   - **docs 治理 11 项清零**：registry.npmjs.org 直查核数（已发布 0.0.0-stage…0.0.4、latest=0.0.4；0.0.5 有 CHANGELOG 行从未 npm 发布——published 注释两态改写）；README/README.en 陈戳清扫（latest=0.0.4；en 补 ADR 0010 与 nameMapDefaults 配置行；默认映射 v0.0.4→v0.2.0；琥珀标签 v0.1.0→v0.2.0）；e2e-manual 面板用例 D15→D18（让位 G 轮被知识库引用的 D15）；双语卡 engines 披露（admits 0.2.0-rc.1 for load only——卡高度代理当场拦截首个措辞，瘦身回预算内）；release.yml P7 补 locale/*.json+`./client`⇒lib/client.js 断言（SKILL 模板对齐；--tarball 占位扫描降级 W-03）；AGENTS 阶梯守卫同笔义务；dont-do 区间滚动注记；breakage.md 冻结件加日期订正脚注。
-  - **test 补测批**：D1 宿主创建序专测（UNAUTHORIZED 窗口→claimed 门禁→失败接管全链）、D2 凭据码用例、目录竞态、$ 序列、名册 tick 三态、memo 漂移+门禁、查询超时、badgedNameOrder 纯函数；全量 **484/484**。D4 五项渐进清单具名入档（不阻塞）。
+  - **test 补测批**：D1 宿主创建序专测（UNAUTHORIZED 窗口→claimed 门禁→失败接管全链）、D2 凭据码用例、目录竞态、$ 序列、名册 tick 三态、memo 漂移+门禁、查询超时、badgedNameOrder 纯函数；全量 **486/486**（复核订正：T12 自身 2 测已越 484，原记 484 为冻结时点数）。D4 五项渐进清单具名入档（不阻塞）。
 - **第十轮追加（用户 en 实测反馈）——设置卡头部按钮行 en 布局溢出结构修复（官方 fold-head idiom 对齐）**：
   - **现象**（用户英文界面截图红框）：Team 区头部行动钮行挤占——"Restore Defaults" 按钮**内部文字折成两行**（按钮变高失齐）、"Scoring source" 被挤到独立右对齐第二行并与说明段挤占；zh 界面同排四钮整洁单行。
   - **根因**：头部行样式按 zh 字宽时代定型——行样式无 wrap（溢出挤压子项而非换行）、按钮无 nowrap（受挤时按钮内标签内部折行，违背官方成文惯例「按钮内文字永不折行」）、reset 钮在唯一 wrap 容器（行动簇）之外。en 四钮行 ≈606px（M/N 轮文字缩减后）vs 设置模态内容列 ≈536px；zh ≈406px 恒放得下。M/N 轮已把标题/标签/内边距/flash 文案缩尽（§3g 档案自证），文字弹药耗尽，结构修复为唯一正解。

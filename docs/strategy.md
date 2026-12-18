@@ -36,8 +36,9 @@ pinForkChildren 出路）。空表＝休眠（ADR 0014→0016：默认映射开�
 | NO_ADAPTER / UNSUPPORTED_REASONING_EFFORT | 粘性（路由级） | 该路由 | 按官方行为失败结束（注意：NO_ADAPTER 多数在流构造期同步抛出、不经失败事件，见 §五.5；运行期到达失败事件的照常记账） | 避开该路由 |
 | CONTEXT_WINDOW_EXCEEDED / IMAGE_OFFLOAD_REQUIRED / ABORTED / 其它未知码 | 忽略 | — | 不变 | 不变 |
 
-凭据三码与既有粘性同族：同一凭据换路由重试必然同样失败，且同 provider 的其余路由通常共用该凭据，故按 provider 级冷却并交由接管链发言。`NO_CREDENTIAL_STORE`（宿主 error.ts）**有据排除**在粘性集外：它报告的是全局性凭据存储缺失，任何 provider 的任何路由都绕不开，冷却谁都没有意义；其分类保持「忽略」（未知码契约不变）。
 | UNKNOWN 且 HTTP 429 / 5xx | 瞬态 | 该路由 | 同瞬态 | 同瞬态 |
+
+凭据三码与既有粘性同族：同一凭据换路由重试必然同样失败，且同 provider 的其余路由通常共用该凭据，故按 provider 级冷却并交由接管链发言。`NO_CREDENTIAL_STORE`（宿主 error.ts）**有据排除**在粘性集外：它报告的是全局性凭据存储缺失，任何 provider 的任何路由都绕不开，冷却谁都没有意义；其分类保持「忽略」（未知码契约不变）。
 
 冷却时长 = `max(providerRetryAfterMs, cooldownMs)`，重复失败只延长不缩短。`cooldownMs: 0` 完全关闭健康跟踪。插件在 `agent/request-error` 上**只记账、永远 `next()` 委派**，以 `prepend` 注册——重试与否完全由官方决定，但**每次失败（含将被重试的失败）都先入账**并为下一步 `select()` 健康路由。换路在**下一步边界**生效：步内重试沿用本步进入提示组装时捕获的路由（`select()` 只影响后续步骤——宿主不变量，见 §五.2）。
 
