@@ -40,6 +40,11 @@
   - **修复**：①`selectStyle` 补 maxWidth 240+ellipsis+nowrap（唯一消费方=策略下拉，en "Round-robin (in order)" 曾撑其 ~2x zh 宽）+策略下拉补 title 悬停全文（展开列表永远全文）；②`routeSelectStyle` cap 280→240 对齐官方数（en 占位符曾顶满 280 而 zh 内容宽 ~150）；③en 文案去冗：策略选项去括注（"Round-robin (in order)"→"Round-robin" 等——「in order/single model/failover」及「empty assigns nothing」均已在 ⓘ 帮助文案中）、钉定占位符精简（信息已在 pinnedRouteHelp）、defaultsHint 措辞压缩（~293→~248 字符，全部机制信息含六角色名保留）；④守卫 spec 扩四面断言（足迹 ceiling/悬停 title/去括注/文案反膨胀 ≤260）。
   - **如实披露**：zh 文案零改动（其紧凑形态为用户认可的基线）；中英像素一致不可得（按钮标签宽/文本块行数为语言固有，en 按钮 ~110-130px vs zh ~64-72px 属官方 en UI 同款形态）——本轮对齐的是**足迹网格**（cap 一致/行结构一致/悬停全文兜底）；defaultsHint 精简为措辞级（~1 行），文本块厚度差异仍存。
   - **预防**：e2e-manual ⑦ 号双语验收步补「悬停全文」子查；守卫断言防未来字符串再膨胀。
+- **第十二轮追加（用户双语复验二次反馈——需求锚点修正）——Team 头四钮英文单词化+悬停全文**：
+  - **现象**（用户双截图逐像素比对）：zh 版 Team 头按钮组 ~285px 仅占行宽 50%（标题+紧凑钮簇+大留白）；en 版四钮 2-3 词标签撑到 ~455px 占行宽 95%+——**同一行在两语下呈两种布局**（en 整行平铺）。
+  - **根因（执行者如实入账）**：第十一轮把「限制边框占位」落在了**下拉框**足迹上，未动用户圈选的**按钮条**——「官方按钮不截断」惯例挡住了截断路径，却没推到「标签缩短」这步；**需求锚点转移**（修复施于红框之外的元素），非用户表述不清。
+  - **修复（用户原提案路线：缩写+悬停完整显示）**：四钮 en 标签单词化（Restore/Export/Import/Scores），新增四个 `*Full` 键承载全文（Restore defaults/Export research/Import evaluation/Scoring source），title 以全文前缀+既有语义提示合成、aria-label 载全文（读屏器零损失）；zh 零改动（zh 全文键=短键同串）。效果：en 组宽 ~455px→~250px，与 zh ~285px 同构——两语回归**一种布局**。
+  - **预防**：dont-do 新教训「用户圈选的元素即需求锚点——修复面禁自行外延/转移到红框之外的元素」；守卫 spec 钉死四词+全文键+悬停/aria 接线（红 3/3 于旧码）。
 - **治理（第九轮）**：三路审计原始件+整改审核原始件补归档（`r9-audit-{host,client,docs}.md`/`r9-remediation-review.md`，agent 输出逐字冻结——补治理链悬空输入）；ruling-record R9 追记四裁定；dont-do 新增「独立审核与审计方法论」四条（审计开药方须亲核/镜像陈旧数据引 packument/同步钩子异步查表=先缓存/InjectFace 仓位映射）。发布仍暂缓（R9-0 维持），另裁。
 - **feat(panel): 分区槽走真类型面（B1 探针修正）**：npm 探针证实 `dsh-client-ui-session-panel` / `-session-status` / `-workspace` 均有 0.3.0-rc.1 在册（区别于 model-selection 仅 0.0.1-rc.3 的孤面），分区槽与 fold/行契约经真包类型面接入，免手写 SlotMap 合并的漂移风险；三个新增 devDep 均 type-only，不入运行面（client-boundary 守卫不变）。
 - **docs(takeover): 官方 forge 面板流断根因报告归档**（`docs/takeover/2026-12-17-r2/official-forge-stale-row.md`，修复另轮）：子窗口「状态已停止更新 / Git 与变更请求信息可能已过时（重试）」＝官方实验包 `client-ui-forge` 的 `ConnectionRow` 由该会话 forgePanel RPC 流结束/失败点亮（无看门狗，纯流级）；子会话 origin 被官方显式跳过 prepared→live 提升（`web/controller.ts:62-63`），流参数仅从宿主内存 SessionStore 解析——已结束子会话（本轮日志实证：21:16:41 完成回收、22:10 回看面板）解析不到 → `gateway/lookup-not-found` → 断流行；「重试」对此根因无效；正在运行的子会话不触发（可证伪边界）。插件侧接管不可行（实验包内部件、无公开覆盖槽），方案 A1/A2 供官方另轮修复。
