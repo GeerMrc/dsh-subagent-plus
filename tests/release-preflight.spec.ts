@@ -110,7 +110,7 @@ describe('release pre-flight tarball face (R13)', () => {
       ['package/lib/index.js', 'const x: Map<string, number> = new Map()\n'],
       ['package/LICENSE', 'Copyright (c) 2026 holder\n'],
     ])
-    const hits = await scanPlaceholders(async entry => files.get(entry) ?? '', [...files.keys()], [])
+    const hits = await scanPlaceholders(async (entry: string) => files.get(entry) ?? '', [...files.keys()], [])
     expect(hits).toEqual([
       'docs/plugin-page.en.md:3: <Point one>',
       // CHANGELOG: <plugin-id>/<year> are identity-token groups (exempt per group); <Point one> is content (reported)
@@ -123,7 +123,7 @@ describe('release pre-flight tarball face (R13)', () => {
       ['package/docs/decisions/leak.md', '<Point one>'],
       ['package/package.json', '{"exports": {"./client": {"types": "./x.d.ts"}} <Point one> in description'],
     ])
-    const hits = await scanPlaceholders(async entry => files.get(entry) ?? '', [...files.keys()], [])
+    const hits = await scanPlaceholders(async (entry: string) => files.get(entry) ?? '', [...files.keys()], [])
     expect(hits).toEqual([])
   })
 
@@ -153,7 +153,7 @@ describe('release pre-flight tarball face (R13)', () => {
     const files = new Map<string, string>([
       ['package/README.md', 'Install with dsh-subagent-plus-<ver>.tgz, or <Point one> for short.\n'],
     ])
-    const hits = await scanPlaceholders(async entry => files.get(entry) ?? '', [...files.keys()], [/<ver>/, /<pkg>/, /<product>/, /<name>/, /<档名>/, /<角色名>/])
+    const hits = await scanPlaceholders(async (entry: string) => files.get(entry) ?? '', [...files.keys()], [/<ver>/, /<pkg>/, /<product>/, /<name>/, /<档名>/, /<角色名>/])
     expect(hits).toEqual(['README.md:1: <Point one>'])
   })
 })
