@@ -116,7 +116,7 @@ export const pageDescriptionStyle = {
   color: 'var(--dsw-alias-label-secondary)',
 } as const
 
-/** Card header row: h4 12px/500 secondary, ⓘ after the title, spacer, right control. */
+/** Card heading: the h4 inside a header row — 12px/500 secondary. */
 export const cardHeadingStyle = {
   margin: 0,
   fontSize: 12,
@@ -124,10 +124,19 @@ export const cardHeadingStyle = {
   color: 'var(--dsw-alias-label-secondary)',
 } as const
 
+/** Card header row: heading + ⓘ + pending badge, then a trailing control or a
+ *  headerActionsStyle group. R10: wraps like the official fold heads
+ *  (ModelsSection.module.css .foldHead — `flex-wrap: wrap; gap: 4px 8px`): a
+ *  fitting row is visually unchanged (the row-gap only applies between
+ *  wrapped lines); an overflowing one gains a second line instead of
+ *  squeezing its items — the pre-R10 no-wrap row folded the Restore button's
+ *  own label under EN label widths. The limits header keeps its spacer (its
+ *  right side is empty — no squeeze source). */
 export const cardHeaderRowStyle = {
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
-  gap: 8,
+  gap: '4px 8px',
 } as const
 
 export const listRowStyle = {
@@ -423,8 +432,12 @@ export const nameInputStyle: React.CSSProperties = {
 }
 
 /** Restore-defaults button (ADR 0015 d2, 2026-11-14 fix): a PLAIN bordered
- *  button — never the select style, whose caret background made it look like
- *  a dropdown and whose affordance belied the no-op click in defaults mode. */
+ *  button — never the select style, whose caret background made it look like a
+ *  dropdown and whose affordance belied the no-op click in defaults mode.
+ *  R10: `whiteSpace: nowrap` — the official idiom keeps a button's label on
+ *  one line and moves the WHOLE button (or its group) to a wrapped line
+ *  instead (PluginManagerPage.module.css .failureRetry); the pre-R10 style
+ *  let a squeezed button fold "Restore Defaults" onto two internal lines. */
 export const resetButtonStyle: React.CSSProperties = {
   ...inputStyle,
   width: 'auto',
@@ -435,6 +448,29 @@ export const resetButtonStyle: React.CSSProperties = {
   cursor: 'pointer',
   lineHeight: 1.2,
   fontSize: 12,
+  whiteSpace: 'nowrap',
+} as const
+
+/** A card header's trailing action group (R10): the official fold-head actions
+ *  idiom (ModelsSection.module.css .foldActions — `inline-flex; gap;
+ *  margin-left: auto`) plus the never-fragment guarantee of the official
+ *  tight-row buttons (.failureRetry): `flex: none` + `whiteSpace: nowrap`.
+ *  When the header fits, the auto margin right-aligns the group on line 1;
+ *  when it overflows, the whole group lands on the second wrapped line,
+ *  still right-aligned (auto margins act per flex line) — a button's label
+ *  never wraps internally and the group never scatters. Deliberate
+ *  deviations from the official `.foldActions`: gap 8 keeps the card's
+ *  current inter-button spacing, and no minHeight (official 28px stabilises
+ *  fold toggles; this card's header rows are 26px). The inherited tradeoff:
+ *  below ~400px of content width the group overflows the card edge rather
+ *  than splitting — the same choice the official rows make. */
+export const headerActionsStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 8,
+  flex: 'none',
+  margin: '0 0 0 auto',
+  whiteSpace: 'nowrap',
 } as const
 
 /** "Pending save" badge for per-section dirty state (ADR 0016 d4): warn-coloured
