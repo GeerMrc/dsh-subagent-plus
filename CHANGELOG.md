@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.2.0 (2026-12-17) — 子窗口面板「子智能体（全部）」分区 · 官方 forge 停更告警根因报告
+## v0.2.0 (2026-12-18) — 子窗口面板「子智能体（全部）」分区 · 官方 forge 停更告警根因报告
 
 - **feat(panel): 子窗口会话面板子智能体分区补全（官方空目录隐藏的插件侧补全）**
   - **现象**：官方 0.3.0-rc.1「≡」会话面板在主会话显示 环境/子智能体 分区，进入子智能体窗口后「子智能体」分区缺失（子窗口左上角的标签+切换器为官方并存表面，非回退）——第五轮真机验收反馈。
@@ -46,6 +46,14 @@
   - **修复（用户原提案路线：缩写+悬停完整显示）**：四钮 en 标签单词化（Restore/Export/Import/Scores），新增四个 `*Full` 键承载全文（Restore defaults/Export research/Import evaluation/Scoring source），title 以全文前缀+既有语义提示合成、aria-label 载全文（读屏器零损失）；zh 零改动（zh 全文键=短键同串）。效果：en 组宽 ~455px→~250px，与 zh ~285px 同构——两语回归**一种布局**。
   - **预防**：dont-do 新教训「用户圈选的元素即需求锚点——修复面禁自行外延/转移到红框之外的元素」；守卫 spec 钉死四词+悬停/aria 接线（红 3/3 于旧码）。
   - **第十二轮修正（用户二次裁定，同日）——悬停全文撤下**：用户裁定「语义精准的单词不需要悬停回放完整短语，中英文保持同构」；悬停 title 回归纯状态/语义提示（禁用原因/快照日期/粘贴格式/导入计数——按钮文字装不下的真信息），aria-label 锚定短词（flash 瞬态换标时的稳定名），四个 `*Full` 回放键全撤。用户「悬停未见全文」的观察如实答复：功能已实现并装进生产（装内 4 命中+守卫钉线），未见大概率系 macOS 原生 title 提示延迟（~1s）与禁用态不弹（Restore 纯默认模式禁用）——本裁定后已无关紧要。守卫 spec 改钉「无回放键」契约（红 2/2 于修正前）。**沉淀**：悬停只装状态/语义增量，不复读标签——语义精准的短标签自成完整可访问名。
+- **第十三轮追加（发布前终检扫尾，用户裁定终点=release-ready）——技术债清零+rc.4 承诺核实**：
+  - **分叉核验（T0）**：origin/main 的 e719ac17（CI build-before-test 顺序修复）经 `git merge-base --is-ancestor` 亲核**已在分支祖先**（分支为 origin/main 严格超集，领先 38 提交、落后 0）——预检探索报告的「分支不含 e719ac17」为 .git 元数据推断误判，如实入账；无需合并。
+  - **W-03 清偿（T1，watch-item 消解）**：仓内 `release-preflight.mjs` 增加技能模板**完整 tarball 面**（locale 在包/meta.detail 目标含跨语言指向检测/治理泄露/exports 目标/files 白名单覆盖/占位扫描[CHANGELOG 豁免仅限 12 身份 token 逐组，内容占位仍报]/manifest name+description 文案）；tag 面与消息串零改动（既有 spec 全绿逐字过）。首跑抓到 13 处尖括号——逐条定性为本仓文档教学/示例占位（`<ver>` 命令示例等），按模板 caller-whitelist 钩子入白名单并钉 spec（防静默放宽）；release.yml 在 GitHub Release 创建前接线，P7 步留作 CI 冗余。新纯导出 7 断言，红 6/6 于旧脚本。
+  - **D4 五项补测缺口全清（T2-T5，全量 514/514）**：roster-face 行为测试（warmRoster 经 face.prepare 官方镜像跳集行为化+EMPTY_STATUSES 恒等稳定契约，套件首个 .tsx 运行时导入经 primitives stub）；启动拒载端到端（repeated route 绕过宿主 schema 形状校验、直证插件 boot 检查——变异检查红）；防抖处置卫生（处置 plugin fiber 于 200ms 窗内取消 rederive，判别性经「根 llm 保持可达」构造——移除 disposer 变异必红）；random（seeded Math.random 无放回抽牌端到端）与 priority（首健康路由+冷却降级）经宿主接线层。至此 R9 审计的 12 项覆盖缺口全部闭（2×P2 修复批随附、D4 五项本轮、其余历轮）。
+  - **rc.4 符号级核查（T6，用户裁定，报告归档 `docs/takeover/2026-12-17-r2/rc4-seam-verification.md`）**：registry `next` 线 0.3.0-rc.4 而 engines 承诺覆盖之——56 消费缝（机械派生自 src/）对照 rc.4 包逐缝判定**全绿**（含 R10 修复的官方锚 `ModelSelectInjected.resolveText` 与 model-label 槽完整类型面）；rc.2 四断代条目（chat-tools/CUA 族）与消费面零相关；rc.3/rc.4 无断代目录；vendored cordis 4.2.1 在 peer 窗内。**零命中无 P0**——engines 承诺经符号级核实成立；devDeps 维持 rc.1（与已装宿主一致）。
+  - **密钥扫描装仓（T7）**：`scan-secrets.mjs` 按模板协议入仓（读回一致）；git 全历史 1255 blobs 扫描**零命中**；ci.yml 增模板同款工作树 secret-pattern 步（命中=定位候选非结论）。
+  - **版本门软项证据在档（T8）**：第 9 项撞号声明入 ruling-record R13（见下）；第 10 项重号引既有裁定 R5-6（0.2.0 复用归档开发史区间号，npm 从未发布——manifest 守卫可证）。
+  - **W-01/W-02 维持官方域存档**（用户裁定：属上游官方缺陷，非本插件债；升线触发器监控在册）。
 - **治理（第九轮）**：三路审计原始件+整改审核原始件补归档（`r9-audit-{host,client,docs}.md`/`r9-remediation-review.md`，agent 输出逐字冻结——补治理链悬空输入）；ruling-record R9 追记四裁定；dont-do 新增「独立审核与审计方法论」四条（审计开药方须亲核/镜像陈旧数据引 packument/同步钩子异步查表=先缓存/InjectFace 仓位映射）。发布仍暂缓（R9-0 维持），另裁。
 - **feat(panel): 分区槽走真类型面（B1 探针修正）**：npm 探针证实 `dsh-client-ui-session-panel` / `-session-status` / `-workspace` 均有 0.3.0-rc.1 在册（区别于 model-selection 仅 0.0.1-rc.3 的孤面），分区槽与 fold/行契约经真包类型面接入，免手写 SlotMap 合并的漂移风险；三个新增 devDep 均 type-only，不入运行面（client-boundary 守卫不变）。
 - **docs(takeover): 官方 forge 面板流断根因报告归档**（`docs/takeover/2026-12-17-r2/official-forge-stale-row.md`，修复另轮）：子窗口「状态已停止更新 / Git 与变更请求信息可能已过时（重试）」＝官方实验包 `client-ui-forge` 的 `ConnectionRow` 由该会话 forgePanel RPC 流结束/失败点亮（无看门狗，纯流级）；子会话 origin 被官方显式跳过 prepared→live 提升（`web/controller.ts:62-63`），流参数仅从宿主内存 SessionStore 解析——已结束子会话（本轮日志实证：21:16:41 完成回收、22:10 回看面板）解析不到 → `gateway/lookup-not-found` → 断流行；「重试」对此根因无效；正在运行的子会话不触发（可证伪边界）。插件侧接管不可行（实验包内部件、无公开覆盖槽），方案 A1/A2 供官方另轮修复。
