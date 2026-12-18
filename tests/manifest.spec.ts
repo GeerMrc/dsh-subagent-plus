@@ -36,11 +36,18 @@ describe('plugin identity manifest (R-02)', () => {
     // The archived dev-history 0.1.0–0.2.5 numbers never reached an installed
     // profile (the public baseline started at v0.0.1 after the repo reset),
     // so the 0.1.x line is safe for file: installs. The guard narrows to what
-    // the registry actually served — registry.npmjs.org (checked 2026-12-18):
-    // 0.0.0-stage…0.0.4 shipped, dist-tags.latest = 0.0.4 — plus 0.0.5,
-    // which has a CHANGELOG line but was never npm-shipped (reserved).
-    const published = ['0.0.0-stage', '0.0.1', '0.0.2', '0.0.3', '0.0.4', '0.0.5']
-    expect(published, 'bumping into a published version would make file: reinstalls a silent no-op').not.toContain(pkg.version)
+    // the registry actually served — registry.npmjs.org (checked 2026-12-19):
+    // 0.0.0-stage…0.0.4 shipped, then v0.2.0 shipped 2026-12-19
+    // (dist-tags.latest = 0.2.0) — plus 0.0.5, which has a CHANGELOG line but
+    // was never npm-shipped (reserved).
+    const published = ['0.0.0-stage', '0.0.1', '0.0.2', '0.0.3', '0.0.4', '0.2.0']
+    const reserved = ['0.0.5']
+    // A released tree may rest at its own just-shipped version between
+    // batches (move this line with each release); any other overlap with a
+    // served version would make file: reinstalls a silent no-op.
+    const resting = '0.2.0'
+    expect([...published.filter(v => v !== resting), ...reserved],
+      'bumping into a published version would make file: reinstalls a silent no-op').not.toContain(pkg.version)
   })
 
   it('keeps the version in lockstep with the CHANGELOG top entry', () => {

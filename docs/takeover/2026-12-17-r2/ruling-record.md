@@ -145,3 +145,14 @@
 - **复核终报**:R9 整改 13 批(7e4464c→444df60)逐批全 **SOUND**——四处审核修正设计(A5 缝隙/A2 plain-prop/B4 哨兵独立/B5 默认档门)与两个 P2(F1 钩子门禁时序、C-1 解析器官方同式)全部按批准形态落地;断言零削弱(全 R9 范围 0 删 it/0 删 expect);llm 缺席双源用例、NO_CREDENTIAL_STORE ignore、拒载契约、registeredRoutes 语义零回归。**R9 至此闭环。**
 - **复核揪出两处文档瑕疵,同笔修正**:①strategy.md 凭据段插入位置割裂失败分类表(UNKNOWN 行成孤儿)——段落移至表后;②「484/484」陈旧计数三处(CHANGELOG/r9-audit-findings/ruling-record:103)订正为 486/486(T12 自身 2 测已越 484;冻结原始件不动)。
 - **复核建议项**:T10「abort superseded generations via deriveGeneration」为审核可选项,8s race 已达同一 hang-free 不变量——复核确认实现与批准文本一致,无需补。
+
+## 追记:v0.2.0 发布执行(2026-12-19,用户终验后明示推进)
+
+- **人工实测门(发布前置)**:用户本机重装验证(HEAD 09b8470 现打包,双 preflight 面绿,生产 force 换装指纹核验)后明示「没有问题」——repo AGENTS 的推送/发布前实测门满足。
+- **裁定 P-1(用户指令,预检五面)**:「再检查一下,远端仓库相关与 npm OIDC 相关没问题,规范的进行 Tag 推送与发布相关执行」。预检全绿:①preflight tag 面 `ok — dsh-subagent-plus@0.2.0 (v0.2.0)`(脚本直查 registry.npmjs.com);②registry truth 0.0.0-stage…0.0.4、latest=0.0.4、无 0.2.0 撞号;③release.yml OIDC 形态完整(`id-token: write`/npm@11/显式 `--registry https://registry.npmjs.org`/无 NPM_TOKEN/无 environment);④`repository.url` 与 `github.com/GeerMrc/dsh-subagent-plus` 精确匹配;⑤main 无分支保护;TP 绑定经 v0.0.4 同 workflow OIDC 发布成功史(run 45176280079)在案——绑定经成功发布即存续,无 2 天窗之虞。
+- **裁定 P-2(本地 main 领先 1 亲核)**:checkout 时发现本地 main 领先 origin/main 一个未推提交 c6477fe9(v0.0.5 编号的 host-0.3.0 适配批次折入,2026-12-17)——推送前亲核:该提交是发布分支祖先(内容全部经 T9/T10 复核与实测门),即 manifest「0.0.5 预留未发」的历史来源(代码入 0.2.0 线、版本号从未上 npm),无意外内容,随 main 一并成为公开历史。
+- **执行序(先 main 后 tag,纪律照章)**:CHANGELOG v0.2.0 头日期刷新 2026-12-18→2026-12-19(commit 9a2fb4c)→ main 快进+merge --no-ff(66f3090,分支全量+本地领先折入一并入线)→ 推 main(e719ac1..66f3090,触发 ci 绿 47s)→ 附注 tag v0.2.0 指向 66f3090(注记:阶梯/ADR 0004/五至十三轮内容/engines 区间/双复核/实测门)→ 单独推 tag。
+- **发布结果**:release.yml run 50335904466 全步骤绿(34s):preflight 双面/typecheck/build/test/pack+P7/--tarball/GitHub Release/npm OIDC publish——全程零 token 零 TOTP。
+- **发布后三验**:registry 0.2.0 上架 `latest=0.2.0`(传播约 50 秒,先以 curl 直查端点判明为传播延迟非发布失败);tarball URL HTTP 200;npm `dist.shasum fea8350f…59cdc9` 与 GitHub Release 资产逐字节一致(179777 B,非 draft)。
+- **同笔收账**:manifest.spec 已发版本表 += 0.2.0 并立「休止态」豁免(released 树休于自发布号为合法态;resting 随发布同步,漏更即红——与 CHANGELOG 锁步测合力强制下批先 bump 再改树)。
+- **后续(用户指令)**:桌面客户端本地目录安装→npm 仓规范安装替换,使后续版本可在桌面客户端一键自动更新。
