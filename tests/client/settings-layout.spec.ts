@@ -68,7 +68,7 @@ describe('settings layout guard: the two action headers (R10)', () => {
     // The reset button rides INSIDE the group: outside it, it is the one
     // unwrapped child the pre-R10 row squeezed hardest.
     const groupStart = block.indexOf('headerActionsStyle')
-    const resetAt = block.indexOf(`aria-label={t('byname.reset')}`)
+    const resetAt = block.indexOf(`aria-label={t('byname.resetFull')}`)
     expect(resetAt).toBeGreaterThan(groupStart)
   })
 
@@ -110,5 +110,38 @@ describe('settings layout guard: select footprint ceiling (R10-2, cross-locale g
   it('the EN defaults hint stays inside the anti-bloat ceiling', () => {
     expect(en['byname.defaultsHint'].length, 'the zh hint is ~110 chars; the EN ceiling keeps the text block near parity')
       .toBeLessThanOrEqual(260)
+  })
+})
+
+describe('settings layout guard: Team action buttons are one word, full phrase on hover (R12)', () => {
+  /**
+   * The four Team header buttons were the last cross-locale footprint gap:
+   * EN two-to-three-word labels stretched the group to ~455px (a nearly
+   * full-row ribbon) against the zh cluster's ~285px. Buttons never truncate
+   * (official idiom), so EN shortens to one word and the full phrase moves
+   * to the hover title + aria-label — the user's own proposal.
+   */
+  const BUTTONS = [
+    { short: 'byname.reset', full: 'byname.resetFull', word: 'Restore', phrase: 'Restore defaults' },
+    { short: 'byname.research.export', full: 'byname.research.exportFull', word: 'Export', phrase: 'Export research' },
+    { short: 'byname.research.import', full: 'byname.research.importFull', word: 'Import', phrase: 'Import evaluation' },
+    { short: 'byname.research.source', full: 'byname.research.sourceFull', word: 'Scores', phrase: 'Scoring source' },
+  ] as const
+
+  it('EN button labels are single words and the full phrases live beside them', () => {
+    for (const { short, full, word, phrase } of BUTTONS) {
+      expect(en[short]).toBe(word)
+      expect(en[full]).toBe(phrase)
+    }
+  })
+
+  it('every Team button reveals its full phrase on hover and to screen readers', () => {
+    for (const { full } of BUTTONS) {
+      expect(section, `${full} must ride the aria-label`).toContain(`aria-label={t('${full}')}`)
+    }
+    // The hover title leads with the full phrase, then the existing hint.
+    for (const full of ['byname.research.exportFull', 'byname.research.importFull', 'byname.research.sourceFull', 'byname.resetFull']) {
+      expect(section).toContain(`\${t('${full}')} — `)
+    }
   })
 })
