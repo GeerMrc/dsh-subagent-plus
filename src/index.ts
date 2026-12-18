@@ -72,6 +72,18 @@ export type { PinConfig } from './config.js'
 import { canonicalizeModelId, capabilityOf } from './capability-scoring.js'
 import { attachSettingsSection, LivePinConfig } from './settings.js'
 
+/** Hang protection for one tier lookup (R9 B4): a resolveModelInfo that never
+ *  answers must not stall the shared in-flight derivation — every later child
+ *  creation awaits it, and the F1 verdict refresh rides the same promise. The
+ *  race aborts the lookup after this window; the AbortSignal reaches
+ *  cooperating adapters, the race frees the derivation either way. */
+export const TIER_LOOKUP_TIMEOUT_MS = 8_000
+/** How long a timed-out route stays skipped (B4): bounded so a slow-but-live
+ *  adapter is retried by a later rederive — the sentinel never persists. */
+export const TIER_LOOKUP_RETRY_MS = 60_000
+/** Race sentinel for one timed-out tier lookup (B4). */
+const TIER_LOOKUP_TIMED_OUT = Symbol('dsh-subagent-plus tier-lookup timed out')
+
 export type { PinConfigRuntime } from './config.js'
 
 // P1 (PH3): the transcript inject row's producer kind. MessageSourceMap is a
@@ -208,6 +220,12 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
   // cache empties on adapter updates so derivation self-heals when a model's
   // tier vocabulary changes.
   const tierCache = new Map<string, { efforts?: readonly { id: string }[]; description?: string }>()
+  /** Routes whose tier lookup timed out inside the retry window (B4). The
+   *  sentinel deliberately lives OUTSIDE tierCache: that cache holds only
+   *  settled effort vocabularies (an effort-less entry would freeze derived
+   *  rows — the 2026-12-17 Low-effort forensics), so a timed-out route leaves
+   *  it uncached and is skipped here instead. Cleared on adapters-updated. */
+  const tierLookupTimeouts = new Map<string, number>()
   let derivedRows: readonly NameMapEntryView[] = []
   let deriveGeneration = 0
   let deriveInFlight: Promise<void> | undefined
@@ -219,6 +237,8 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
     const key = routeKey(route)
     const cached = tierCache.get(key)
     if (cached !== undefined) return cached
+    const timedOutAt = tierLookupTimeouts.get(key)
+    if (timedOutAt !== undefined && Date.now() - timedOutAt < TIER_LOOKUP_RETRY_MS) return {}
     let llm: unknown
     try {
       llm = ctx.get('llm')
@@ -228,16 +248,40 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
     if (llm === undefined || typeof llm !== 'object') return {}
     const resolve = (llm as { resolveModelInfo?: unknown }).resolveModelInfo
     if (typeof resolve !== 'function') return {}
+    const controller = new AbortController()
+    let timeout: ReturnType<typeof setTimeout> | undefined
     try {
-      const settled: unknown = await (resolve as (provider: string, model: string) => unknown)(route.provider, route.model)
+      const lookup = (resolve as (provider: string, model: string, signal?: AbortSignal) => Promise<unknown>)(route.provider, route.model, controller.signal)
+      const timedOut = new Promise<typeof TIER_LOOKUP_TIMED_OUT>(onTimeout => {
+        timeout = setTimeout(() => { controller.abort(); onTimeout(TIER_LOOKUP_TIMED_OUT) }, TIER_LOOKUP_TIMEOUT_MS)
+      })
+      const settled: unknown = await Promise.race([lookup, timedOut])
+      if (settled === TIER_LOOKUP_TIMED_OUT) {
+        // B4 (R9 audit): skip this route for the retry window; the next
+        // rederive retries it. The abandoned lookup may settle or reject long
+        // after the derivation moved on — its late rejection is expected and
+        // must not surface as an unhandled one.
+        lookup.catch(() => { /* a timed-out lookup's late rejection is expected */ })
+        tierLookupTimeouts.set(key, Date.now())
+        return {}
+      }
       const info = settled as { reasoning?: { efforts?: readonly { id: string }[] }; description?: string } | undefined
       const efforts = info?.reasoning?.efforts === undefined ? undefined : info.reasoning.efforts.map(effort => ({ id: effort.id }))
       const extras = { efforts, description: info?.description }
-      tierCache.set(key, extras)
+      // Cache only a settled effort vocabulary. An effort-less success is a
+      // transient shape (the resolved info had no reasoning section), and
+      // caching it would freeze derived rows with empty materialised efforts
+      // until the next adapters-updated event (the 2026-12-17 Low-effort
+      // forensics: one such pollution made a keyword row strip the strategy's
+      // configured medium). Leave it uncached so the next rederive — every
+      // child creation awaits one — retries and self-heals.
+      if (efforts !== undefined) tierCache.set(key, extras)
       return extras
     } catch {
       // Failures stay uncached — the next derivation retries.
       return {}
+    } finally {
+      if (timeout !== undefined) clearTimeout(timeout)
     }
   }
 
@@ -287,6 +331,11 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
           }
           settled = deriveGeneration === startedAt
         }
+        // F1 (R9 audit): refresh the registration verdicts after the world
+        // settles — inside the same in-flight promise the creation handler
+        // awaits, so a child created through it carries fresh verdicts
+        // before it becomes resident, before its inbox/claimed hook can fire.
+        await refreshNameRouteVerdicts()
       } finally {
         deriveInFlight = undefined
       }
@@ -403,7 +452,21 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
     const rows = effectiveNameMapOf(config)
     if (rows.length === 0) return undefined
     const memo = byNameDecisions.get(agent)
-    if (memo !== undefined) return memo
+    if (memo !== undefined) {
+      // B5 (R9 audit): a memo minted while a model's tier vocabulary was
+      // still unsettled pinned this child's row without the effort the
+      // settled rows now carry, and only the step boundary re-reads the
+      // memo — the child silently ran the adapter default. Refresh from the
+      // current rows, defaults mode only: a stored row's empty effort is the
+      // user's deliberate "keep the model's own default" choice (config.ts)
+      // and is never re-materialised. The re-match keys on the memo's own
+      // keyword, so a slot reallocation follows the row that owns the name.
+      if (memo.route.reasoningEffort === undefined && config.nameMapDefaults && resolveStrategyPlan(config).kind === 'spread') {
+        const fresh = matchByKeyword(memo.name, rows)
+        if (fresh !== undefined) memo.route = rowRoute(fresh)
+      }
+      return memo
+    }
     const name = nameOf(agent)
     if (name === undefined || name === '') return undefined
     const row = matchByKeyword(name, rows)
@@ -616,7 +679,15 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
       const route = await resolveIntendedRoute(config, agent)
       if (route === undefined) return
       const current = model.current()
-      if (current !== undefined && current.provider === route.provider && current.model === route.model) return // already there
+      // Same route is NOT already-there when the effort drifted: a by-name
+      // row or an earlier selection may have stripped or changed the effort
+      // on the same provider/model (the 2026-12-17 forensics: the strategy
+      // selected {sz, medium} and a keyword row re-selected {sz} with no
+      // effort, silently downgrading to the adapter default). Refresh the
+      // selection so the intended effort rides the next step.
+      if (current !== undefined && current.provider === route.provider && current.model === route.model) {
+        if (current.reasoningEffort === (route.reasoningEffort ?? undefined)) return // already there, effort included
+      }
       model.select({ provider: route.provider, model: route.model, ...(route.reasoningEffort === undefined ? {} : { reasoningEffort: route.reasoningEffort }) })
       ctx.logger.info(`dsh-subagent-plus: step-boundary route swap to "${routeId(route)}" for the next step (ADR 0010 d3)`)
     } catch {
@@ -629,6 +700,39 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
   // captures the selection (host agent.ts:293→294). At this point the subagents
   // service's resident table is populated and namesOf() works. The WeakMap
   // idempotence gate prevents re-selecting for already-decided agents.
+
+  /** Registration verdicts for the candidate list (R9 audit F1): the
+   *  snapshot this synchronous hook gates on. A sync hook cannot await the
+   *  live check, so rederive computes one verdict per candidate after each
+   *  settled world; the set is cleared with the adapter cache. A not-ready
+   *  snapshot (no llm service, adapter-update window) keeps the hook's
+   *  pre-F1 select behavior — the async paths own the live check. */
+  const nameRouteVerdicts = new Set<string>()
+  let nameRouteVerdictsReady = false
+
+  /** One verdict per configured candidate, through the same memoizing live
+   *  check the async paths use (success caches, failure retries later). The
+   *  set swap and the ready flag land together, so the hook never reads a
+   *  half-refreshed snapshot. A config commit between refreshes shows up
+   *  only until the next child's own creation-time rederive re-refreshes. */
+  const refreshNameRouteVerdicts = async (): Promise<void> => {
+    let llm: unknown
+    try {
+      llm = ctx.get('llm')
+    } catch {
+      return
+    }
+    if (llm === undefined || typeof llm !== 'object') return
+    const config = live.current()
+    const verdicts = new Set<string>()
+    for (const route of candidatesOf(config)) {
+      if (await routeRegistered(ctx, route.provider, route.model)) verdicts.add(routeKey(route))
+    }
+    nameRouteVerdicts.clear()
+    for (const key of verdicts) nameRouteVerdicts.add(key)
+    nameRouteVerdictsReady = true
+  }
+
   ctx.on('agent/inbox/claimed', (payload: { agent: Agent }) => {
     const agent = payload.agent
     if (childDepthOf(agent) <= 0) return
@@ -645,6 +749,13 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
       && explicitRouteOf(agent.options, parentRouteOf(ctx, agent)) !== undefined) return
     const byName = decideByName(config, agent)
     if (byName === undefined) return
+    // F1 (R9 audit): never select a mapped route the live check would reject.
+    // The creation path gates through the async check; this sync hook reads
+    // the rederive snapshot — the host awaits agent/created before residency,
+    // so every normally created child has verdicts by the time this fires.
+    // A skip leaves the child its creation route; the first failure's
+    // step-boundary select takes over through the live async check.
+    if (nameRouteVerdictsReady && !nameRouteVerdicts.has(routeKey(byName.route))) return
     const model = agentModelOf(agent)
     if (model === undefined) return
     // S8 (audit Y-6): the synchronous hook must not select a cooling route —
@@ -781,8 +892,15 @@ export function apply(ctx: Context, entry: PinConfigRuntime): void {
   })
 
   // Adapter cache invalidation + derived-tier self-healing behind a short
-  // merge window (adapter updates can burst).
-  const forgetRegisteredRoutes = (): void => { registeredRoutes.clear() }
+  // merge window (adapter updates can burst). The verdict snapshot clears
+  // with it — not-ready falls the sync hook back to its pre-F1 select until
+  // the debounced rederive lands fresh verdicts.
+  const forgetRegisteredRoutes = (): void => {
+    registeredRoutes.clear()
+    nameRouteVerdicts.clear()
+    nameRouteVerdictsReady = false
+    tierLookupTimeouts.clear()
+  }
   let adaptersTimer: ReturnType<typeof setTimeout> | undefined
   ctx.on('llm/adapters-updated', () => {
     forgetRegisteredRoutes()

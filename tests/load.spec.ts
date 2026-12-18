@@ -497,6 +497,56 @@ describe('dual-source name resolution (ADR 0012, 0.2.2 hosts)', () => {
     expect(model.select).toHaveBeenCalledWith(expect.objectContaining({ provider: 'hh' }))
   })
 
+  it('F1: the hook does not select an unregistered mapped route; failure takeover still does, via the live check', async () => {
+    const ctx = new Context()
+    contexts.push(ctx)
+    let authorized = false
+    ctx.provide('subagents', {
+      namesOf: (a: object): { self?: string } | undefined => {
+        if (!authorized) throw new Error('UNAUTHORIZED: agent has no active runtime owner')
+        const n = teamNameOf.get(a)
+        return n === undefined ? undefined : { self: n }
+      },
+    })
+    // The llm service registers both candidates but NOT the zai route the
+    // reviewer keyword maps to (a listed candidate without an adapter).
+    ctx.provide('llm', llmWith(() => [sz, hh]))
+    await ctx.plugin(plugin, {
+      provider: '', model: '', reasoningEffort: '', pinForkChildren: false,
+      failOpen: true, showNotice: true, strategy: 'round-robin',
+      priority: [
+        { provider: 'zai', model: 'glm-5.3', reasoningEffort: '' },
+        { provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+        { provider: 'hh', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+      ],
+      respectExplicit: false, cooldownMs: 120_000,
+      fallbackProvider: '', fallbackModel: '', fallbackReasoningEffort: '',
+      nameMap: [{ name: 'reviewer', provider: 'zai', model: 'glm-5.3', reasoningEffort: '' }],
+    })
+    const agent = memberAgent('plan-reviewer')
+    // Host ordering (0.2.2+): agent/created fires inside agents.create,
+    // before residency. namesOf throws in that window, and the strategy
+    // chain's live-registered filter lands the child on the first REGISTERED
+    // candidate — never on the unregistered zai row.
+    await fireCreated(ctx, agent)
+    await new Promise(r => setTimeout(r, 10))
+    const model = (agent as unknown as { model: MockModel }).model
+    expect(model.select).toHaveBeenCalledWith(expect.objectContaining({ provider: 'sz', model: 'Qwen3.8-27B-FP8' }))
+    model.select.mockClear()
+    // The window closes: namesOf resolves the keyword to the zai row — but
+    // the verdict snapshot (refreshed by the creation-time rederive) knows
+    // zai is unregistered, so the sync hook must NOT select it.
+    authorized = true
+    void (ctx as unknown as { waterfall: (name: string, data: unknown, next: () => Promise<void>) => Promise<void> }).waterfall('agent/inbox/claimed', { agent }, async () => {})
+    await new Promise(r => setTimeout(r, 10))
+    expect(model.select, 'the hook must not select an unregistered mapped route (F1)').not.toHaveBeenCalled()
+    // The child's first request fails on its creation route: the step
+    // boundary runs the live async check — unregistered zai loses to the
+    // takeover candidate, which is the next healthy registered one.
+    await dispatchFailure(ctx, agent, 'sz', 'RATE_LIMIT', 429)
+    expect(model.select).toHaveBeenCalledWith(expect.objectContaining({ provider: 'hh', model: 'Qwen3.8-27B-FP8' }))
+  })
+
   it('lead name from namesOf is excluded', async () => {
     const ctx = new Context()
     contexts.push(ctx)
@@ -694,6 +744,134 @@ describe('derived defaults (X4, ADR 0014 d2)', () => {
     const tester = memberAgent('tester-x')
     await fireCreated(ctx, tester)
     expect(((tester as unknown as { model: MockModel }).model).select).toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2', reasoningEffort: 'low' })
+  })
+
+  it('an effort-less resolveModelInfo result is not cached: the next child re-derives with materialised tiers (2026-12-17 forensics D1)', async () => {
+    // One transient effort-less lookup (no reasoning section) must not freeze
+    // the derived rows: the first child routes the keyword row with no effort
+    // (F slot = second candidate under list-order fallback), and once
+    // resolveModelInfo answers with tiers the next child's row carries the
+    // materialised effort again.
+    const { llm, setTiers } = tieredLlm({})
+    const { ctx } = await derivedContext({}, { llm })
+    const first = memberAgent('tester-x')
+    await fireCreated(ctx, first)
+    expect(((first as unknown as { model: MockModel }).model).select).toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2' })
+    setTiers(qwenTiers)
+    const second = memberAgent('tester-y')
+    await fireCreated(ctx, second)
+    expect(((second as unknown as { model: MockModel }).model).select).toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2', reasoningEffort: 'low' })
+  })
+
+  it('B5: a memo minted effort-less re-materialises after adapters-updated settles (same child)', async () => {
+    const mutable = tieredLlm({})
+    const { ctx } = await derivedContext({}, { llm: mutable.llm })
+    // The child is minted in the unsettled window: its keyword row routes it
+    // with NO effort, and the memo pins that effort-less route.
+    const tester = memberAgent('tester-x')
+    await fireCreated(ctx, tester)
+    const model = (tester as unknown as { model: MockModel }).model
+    expect(model.select).toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2' })
+    // The vocabulary settles and the debounced re-derive materialises the
+    // row's effort; a failure on the OTHER candidate walks the same child's
+    // step boundary — the memo must refresh, not keep the pinned default.
+    mutable.setTiers(qwenTiers)
+    void (ctx as unknown as { emit: (name: string, ...args: unknown[]) => void }).emit('llm/adapters-updated')
+    await new Promise(r => setTimeout(r, 280))
+    await dispatchFailure(ctx, tester, 'sz', 'RATE_LIMIT', 429)
+    expect(model.select).toHaveBeenLastCalledWith({ provider: 'hh', model: 'model-x2', reasoningEffort: 'low' })
+  })
+
+  it('B5 gate: a stored row\'s deliberate empty effort is never re-materialised', async () => {
+    const { llm } = tieredLlm({ 'hh/Qwen3.8-27B-FP8': ['low', 'medium', 'high'] })
+    const ctx = new Context()
+    contexts.push(ctx)
+    ctx.provide('llm', llm)
+    ctx.provide('agentTeams', {
+      tryMembership: (a: object): { name: string } | undefined => {
+        const n = teamNameOf.get(a)
+        return n === undefined ? undefined : { name: n }
+      },
+    })
+    await ctx.plugin(plugin, {
+      provider: '', model: '', reasoningEffort: '', pinForkChildren: false,
+      failOpen: true, showNotice: true, strategy: 'pinned',
+      priority: [
+        { provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+        { provider: 'hh', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+      ],
+      respectExplicit: false, cooldownMs: 120_000,
+      fallbackProvider: '', fallbackModel: '', fallbackReasoningEffort: '',
+      // A STORED row (defaults off) with an empty effort: the user's
+      // deliberate "keep the model's own default" choice — tiers exist.
+      nameMap: [{ name: 'reviewer', provider: 'hh', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' }],
+      nameMapDefaults: false,
+    })
+    const reviewer = memberAgent('plan-reviewer')
+    await fireCreated(ctx, reviewer)
+    const model = (reviewer as unknown as { model: MockModel }).model
+    expect(model.select).toHaveBeenCalledWith({ provider: 'hh', model: 'Qwen3.8-27B-FP8' })
+    model.select.mockClear()
+    // A step-boundary reselect on the same child must keep the deliberate
+    // empty effort — no tier attaches to the stored row's route.
+    await dispatchFailure(ctx, reviewer, 'sz', 'RATE_LIMIT', 429)
+    expect(model.select).toHaveBeenLastCalledWith({ provider: 'hh', model: 'Qwen3.8-27B-FP8' })
+  })
+
+  it('B4: a hung resolveModelInfo times out — the derivation settles without it and the sentinel is bounded', async () => {
+    vi.useFakeTimers()
+    try {
+      // One candidate's lookup never answers (a hung adapter that ignores
+      // the AbortSignal); the other answers with a ladder.
+      const hang = new Promise<never>(() => { /* never settles */ })
+      const hungLlm = {
+        listProviders: () => [{ id: 'sz' }, { id: 'hh' }],
+        listModels: async (provider: string) => (provider === 'hh' ? ['model-x2'] : ['model-x1']).map(id => ({ id })),
+        resolveModelInfo: (provider: string): unknown => (provider === 'hh'
+          ? hang
+          : { reasoning: { efforts: ['off', 'low', 'high'].map(id => ({ id })) } }),
+      }
+      const { TIER_LOOKUP_TIMEOUT_MS, TIER_LOOKUP_RETRY_MS } = await import('../src/index.js')
+      const { ctx } = await derivedContext({}, { llm: hungLlm })
+      // The initial derivation hangs on hh; the race's timeout frees it — the
+      // rows settle with sz materialised and hh skipped under the sentinel.
+      await vi.advanceTimersByTimeAsync(TIER_LOOKUP_TIMEOUT_MS + 100)
+      const reviewer = memberAgent('plan-reviewer')
+      await fireCreated(ctx, reviewer)
+      expect(((reviewer as unknown as { model: MockModel }).model).select)
+        .toHaveBeenCalledWith({ provider: 'sz', model: 'model-x1', reasoningEffort: 'high' })
+      // The sentinel is bounded: once the retry window passes, a later child's
+      // rederive retries the hung route (it times out again) — no stall, no
+      // persisted skip. The F slot still lands on hh, effort-less.
+      await vi.advanceTimersByTimeAsync(TIER_LOOKUP_RETRY_MS + 100)
+      const tester = memberAgent('tester-x')
+      const created = fireCreated(ctx, tester)
+      await vi.advanceTimersByTimeAsync(TIER_LOOKUP_TIMEOUT_MS + 100)
+      await created
+      expect(((tester as unknown as { model: MockModel }).model).select)
+        .toHaveBeenCalledWith({ provider: 'hh', model: 'model-x2' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a step-boundary check refreshes a route-equal selection whose effort drifted (forensics D3)', async () => {
+    // The strategy selected {sz, medium}; a later same-route selection
+    // stripped the effort. At the step boundary the intended effort rides the
+    // next step instead of the route-equal early return skipping it.
+    const { ctx } = await byNameContext({
+      strategy: 'round-robin',
+      priority: [{ provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: 'medium' }],
+      nameMap: [],
+    })
+    const child = plainChild()
+    await fireCreated(ctx, child)
+    await new Promise(r => setTimeout(r, 10))
+    const model = (child as unknown as { model: MockModel }).model
+    // Simulate the drift: the live selection sits on the same route with no effort.
+    model.current.mockReturnValue({ provider: 'sz', model: 'Qwen3.8-27B-FP8' })
+    await dispatchFailure(ctx, child, 'sz', 'SERVER_ERROR')
+    expect(model.select).toHaveBeenLastCalledWith({ provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: 'medium' })
   })
 
   it('the shipped KB ranks deepseek-v4.1-flash above qwen3.8-27b end-to-end (the user counterexample, Z3)', async () => {
@@ -1148,5 +1326,165 @@ describe('claimed health guard (S8, audit Y-6)', () => {
     void (ctx as unknown as { waterfall: (n: string, d: unknown, next: () => Promise<void>) => Promise<void> }).waterfall('agent/inbox/claimed', { agent: second }, async () => {})
     await new Promise(r => setTimeout(r, 10))
     expect((second as unknown as { model: MockModel }).model.select.mock.calls.length).toBe(before) // no select on the cooling route
+  })
+})
+
+describe('boot refuse-to-load (D4-b, R13) — structural findings throw before any registration', () => {
+  it('a structurally invalid config refuses to load with the validator\'s own words', async () => {
+    const ctx = new Context()
+    contexts.push(ctx)
+    ctx.provide('agentTeams', {
+      tryMembership: (a: object): { name: string } | undefined => {
+        const n = teamNameOf.get(a)
+        return n === undefined ? undefined : { name: n }
+      },
+    })
+    // A REPEATED route: the host's own config schema happily accepts it (it
+    // checks shape, not uniqueness) — the plugin's validateStrategyConfig is
+    // the only gate, so the refusal proves the plugin's boot check runs.
+    await expect(ctx.plugin(plugin, {
+      provider: '', model: '', reasoningEffort: '', pinForkChildren: false,
+      failOpen: true, showNotice: true, strategy: 'pinned',
+      priority: [
+        { provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+        { provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+      ],
+      respectExplicit: false, cooldownMs: 120_000,
+      fallbackProvider: '', fallbackModel: '', fallbackReasoningEffort: '',
+      nameMap: [],
+    })).rejects.toThrow('priority repeats route')
+  })
+
+  it('the matching valid config still loads (uniqueness, not any list, is what refuses)', async () => {
+    const { ctx } = await byNameContext()
+    expect(ctx).toBeDefined() // byNameContext itself awaits ctx.plugin with a valid tree
+  })
+})
+
+describe('adapters-debounce dispose hygiene (D4-c, R13)', () => {
+  it('disposing the plugin fiber inside the debounce window cancels the scheduled rederive', async () => {
+    vi.useFakeTimers()
+    try {
+      const resolveModelInfo = vi.fn((provider: string): unknown =>
+        ({ reasoning: { efforts: ['off', 'low', 'high'].map(id => ({ id })) } }))
+      const countingLlm = {
+        listProviders: () => [{ id: 'sz' }],
+        listModels: async () => ['model-x1'].map(id => ({ id })),
+        resolveModelInfo,
+      }
+      // REAL timers would race the plugin's own load-time rederive; fake timers
+      // let it settle deterministically first.
+      const ctx = new Context()
+      contexts.push(ctx)
+      ctx.provide('agentTeams', {
+        tryMembership: (a: object): { name: string } | undefined => {
+          const n = teamNameOf.get(a)
+          return n === undefined ? undefined : { name: n }
+        },
+      })
+      ctx.provide('llm', countingLlm)
+      const fiber = await ctx.plugin(plugin, {
+        provider: '', model: '', reasoningEffort: '', pinForkChildren: false,
+        failOpen: true, showNotice: true, strategy: 'round-robin',
+        priority: [{ provider: 'sz', model: 'model-x1', reasoningEffort: '' }],
+        respectExplicit: false, cooldownMs: 120_000,
+        fallbackProvider: '', fallbackModel: '', fallbackReasoningEffort: '',
+        nameMap: [], nameMapDefaults: true,
+      })
+      // The load-time derivation settles (its resolveModelInfo calls are the
+      // baseline; the debounced rederive is the only later caller).
+      await vi.advanceTimersByTimeAsync(10_000)
+      const baseline = resolveModelInfo.mock.calls.length
+      expect(baseline).toBeGreaterThan(0)
+      // An adapter update schedules the 200ms rederive…
+      void (ctx as unknown as { emit: (name: string, ...args: unknown[]) => void }).emit('llm/adapters-updated')
+      expect(resolveModelInfo.mock.calls.length).toBe(baseline) // nothing fires synchronously
+      // …and disposing the plugin fiber inside the window cancels it: the
+      // disposer clears the timer, so NO further resolveModelInfo call can
+      // happen even though the root-provided llm service stays reachable (a
+      // surviving timer would demonstrably call it — that is the control).
+      await fiber.dispose()
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(resolveModelInfo.mock.calls.length).toBe(baseline)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('random and priority through the host wiring layer (D4-d, R13)', () => {
+  it('random draws the seeded deck: two children take both routes, without replacement', async () => {
+    const ctx = new Context()
+    contexts.push(ctx)
+    ctx.provide('agentTeams', {
+      tryMembership: (a: object): { name: string } | undefined => {
+        const n = teamNameOf.get(a)
+        return n === undefined ? undefined : { name: n }
+      },
+    })
+    ctx.provide('llm', llmWith(() => [sz, hh]))
+    await ctx.plugin(plugin, {
+      provider: '', model: '', reasoningEffort: '', pinForkChildren: false,
+      failOpen: true, showNotice: true, strategy: 'random',
+      priority: [
+        { provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+        { provider: 'hh', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+      ],
+      respectExplicit: false, cooldownMs: 120_000,
+      fallbackProvider: '', fallbackModel: '', fallbackReasoningEffort: '',
+      nameMap: [],
+    })
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0)
+    try {
+      const draws: string[] = []
+      for (const name of ['one', 'two', 'three']) {
+        const agent = memberAgent(name)
+        await fireCreated(ctx, agent)
+        await new Promise(r => setTimeout(r, 5))
+        const call = ((agent as unknown as { model: MockModel }).model).select.mock.calls.at(-1)?.[0] as { provider: string }
+        draws.push(call.provider)
+      }
+      // rng=0 over a 2-card deck swaps it (Fisher-Yates i=1: floor(0*2)=0 →
+      // deck [hh, sz]): the first cycle deals hh then sz, the exhausted cycle
+      // reshuffles identically and deals hh again — without-replacement proven.
+      expect(draws).toEqual(['hh', 'sz', 'hh'])
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('priority serves the first healthy route, then degrades down the list at cooldown', async () => {
+    const ctx = new Context()
+    contexts.push(ctx)
+    ctx.provide('agentTeams', {
+      tryMembership: (a: object): { name: string } | undefined => {
+        const n = teamNameOf.get(a)
+        return n === undefined ? undefined : { name: n }
+      },
+    })
+    ctx.provide('llm', llmWith(() => [sz, hh]))
+    await ctx.plugin(plugin, {
+      provider: '', model: '', reasoningEffort: '', pinForkChildren: false,
+      failOpen: true, showNotice: true, strategy: 'priority',
+      priority: [
+        { provider: 'sz', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+        { provider: 'hh', model: 'Qwen3.8-27B-FP8', reasoningEffort: '' },
+      ],
+      respectExplicit: false, cooldownMs: 120_000,
+      fallbackProvider: '', fallbackModel: '', fallbackReasoningEffort: '',
+      nameMap: [],
+    })
+    const first = memberAgent('alpha')
+    await fireCreated(ctx, first)
+    await new Promise(r => setTimeout(r, 5))
+    expect(((first as unknown as { model: MockModel }).model).select.mock.calls.at(-1)?.[0])
+      .toEqual(expect.objectContaining({ provider: 'sz' }))
+    // The first route cools; the next child degrades to the second entry.
+    await dispatchFailure(ctx, first, 'sz', 'RATE_LIMIT', 429)
+    const second = memberAgent('beta')
+    await fireCreated(ctx, second)
+    await new Promise(r => setTimeout(r, 5))
+    expect(((second as unknown as { model: MockModel }).model).select.mock.calls.at(-1)?.[0])
+      .toEqual(expect.objectContaining({ provider: 'hh' }))
   })
 })

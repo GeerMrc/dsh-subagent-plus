@@ -1,11 +1,10 @@
 /**
- * dsh-subagent-plus client half entry: registers the locale dictionaries,
- * the read-only pinned-model badge on its session-scope list seat, and the
- * plugin's settings section. The bundle body is wrapped by the tsdown banner
- * into the `window.__ModuleLoader__.load({ id, factory })` contract.
+ * dsh-subagent-plus client half entry: registers the locale dictionaries and
+ * the plugin's settings section. The bundle body is wrapped by the tsdown
+ * banner into the `window.__ModuleLoader__.load({ id, factory })` contract.
  *
  * `inject` names the client services this entry binds: `slots` + `locale`
- * seat the badge and the section, `remote`/`remote.session` carry the model
+ * seat the section, `remote`/`remote.session` carry the model
  * catalogue (`remote.models` is reached lazily per call — a static inject
  * would stall this whole half on 0.2.x hosts where the namespace does not
  * exist), and `configForms` (provided by the settings shell) carries the
@@ -25,8 +24,10 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { PinConfig } from '../config.js'
 import { loadCatalog, type ModelCatalogResult, type ModelsCatalogResult } from './catalog-load.js'
-import { PinBadge } from './badge.tsx'
-import { en, NS, zh } from './locales.ts'
+import { en, NS, zh } from './locales.js'
+import { ModelLabel, MODEL_LABEL_SLOT, type BadgeTextResolver } from './model-label.tsx'
+import { LINEAGE_TITLE_SLOT, LineageTitle } from './lineage-title.tsx'
+import { ROSTER_SECTION_ACTIONS_SLOT, ROSTER_SECTION_ID, ROSTER_SECTION_SLOT, RosterSection, RosterSectionCount, rosterFace } from './roster-section.tsx'
 import { OfficialLimitsController, type OfficialLimitsValue } from './official-surfaces.ts'
 import { SettingsSectionController, type CatalogPort, type SettingsFormPort } from './settings-controller.js'
 import { UnifiedSaveController } from './unified-save.js'
@@ -48,9 +49,10 @@ function asFormPort(form: { getSnapshot(): { status: string; value?: unknown; re
 export function apply(ctx: Context): void {
   const t = ctx.locale.bind(NS)
   ctx.effect(() => ctx.locale.register(NS, { zh, en }))
-  // Page-lifetime styles (the conversation-view lineage hover tint). Light
-  // DOM only: slots render without shadow roots, so a head <style> reaches
-  // the documented [data-slot] anchor seam.
+  // Page-lifetime styles: the roster's amber current row and the displaced
+  // lineage crumb's restated official look. Light DOM only: slots render
+  // without shadow roots, so a head <style> reaches the [data-slot] anchor
+  // seam.
   ctx.effect(() => {
     const style = document.createElement('style')
     style.dataset.dsmpPage = ''
@@ -59,18 +61,66 @@ export function apply(ctx: Context): void {
     return () => { style.remove() }
   })
 
-  // Read-only badge beside the official model selector (the closest
-  // zero-conflict neighbour of `conversation.input.model`, a single cell this
-  // plugin deliberately does not shadow). The header-utilities seat is
-  // deliberately left empty: the composer-side badge is the single in-window
-  // readout and one-shot read-only children fall back to the transcript
-  // notice (user review, 0.2.5).
-  ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
-    name: 'conversation.input.right',
-    id: NS,
-    order: 10,
+  // The parallel input-bar badge is retired (round 2): since host
+  // v0.2.3-alpha.3 the official model selector owns the child input-bar
+  // surface. Round 3 restores the badge's wayfinding role INSIDE the
+  // official seat itself: the model-label slot tints a child's trigger label
+  // amber with the provider-qualified route (the selector's collapsed state
+  // never names the provider). Disabling this bundle removes the
+  // registration and the official default renders untouched.
+  ctx.slots.inject(MODEL_LABEL_SLOT, () => ctx.slots.register({
+    name: MODEL_LABEL_SLOT,
     locale: NS,
-  }, PinBadge))
+    // The official seat resolves provider-authored badge text through the
+    // locale service's active-language chain (ModelSelectInjected's
+    // `resolveText: text => ctx.locale.resolveText(text)`); without a
+    // resolver the label hard-falls to English. InjectFace passes plain
+    // members through as props, so the label receives `resolveText` directly
+    // (only `hooks:` members become `use*` hooks). Reading the service per
+    // call keeps the resolver on the active language after a switch.
+    inject: (): { resolveText: BadgeTextResolver } => ({
+      resolveText: text => ctx.locale.resolveText(text),
+    }),
+  }, ModelLabel))
+
+  // Session panel roster (round 5): the official subagents activity lists each
+  // session's own descendants, so a child without children shows no subagent
+  // section in its panel; this list-kind section entry lists the ROOT's
+  // descendants in child windows only (roots keep the official section), and
+  // the keyed actions entry is the section title's count badge. Both ride
+  // slots.inject dormancy — hosts before v0.2.3-alpha.1 never declare these
+  // seats, so the callbacks never run there. The face is built once per load;
+  // its functions reach every service through ctx.get per call (the same lazy
+  // pattern as the catalogue port), so nothing here needs a static inject.
+  const roster = rosterFace(ctx)
+  ctx.slots.inject(ROSTER_SECTION_SLOT, () => ctx.slots.register({
+    name: ROSTER_SECTION_SLOT,
+    id: ROSTER_SECTION_ID,
+    // Between the official subagents activity (200) and side conversations (220).
+    order: 205,
+    label: () => t('roster.title'),
+    locale: NS,
+    inject: () => roster,
+  }, RosterSection))
+  ctx.slots.inject(ROSTER_SECTION_ACTIONS_SLOT, () => ctx.slots.register({
+    name: ROSTER_SECTION_ACTIONS_SLOT,
+    key: ROSTER_SECTION_ID,
+    locale: NS,
+  }, RosterSectionCount))
+
+  // Lineage crumb without the switcher (round 6): the official breadcrumb seat
+  // renders the catalog-switcher trigger for subagent crumbs; the Session
+  // panel's roster now carries that wayfinding (amber current row, anchored on
+  // open), so this entry displaces the official one — a single seat renders
+  // its lowest-priority entry, and the official registration carries no
+  // priority (0). The component renders the official crumb fallback forms and
+  // nothing for non-subagent crumbs, so root and side windows keep exactly
+  // one title. Disabling the plugin restores the official switcher untouched.
+  ctx.slots.inject(LINEAGE_TITLE_SLOT, () => ctx.slots.register({
+    name: LINEAGE_TITLE_SLOT,
+    priority: -1,
+    locale: NS,
+  }, LineageTitle))
 
   // Settings section: the shared config form owns reads and revision-fenced
   // writes; the catalogue port adapts whichever Remote namespace this host

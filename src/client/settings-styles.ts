@@ -50,14 +50,25 @@ export const inputStyle = {
 
 /* Compact inline select (the dsh-websearch form): auto width so the box hugs
    its content, 32px tall, chevron tucked at the right edge. */
+/** Enum select (R10-2): the closed box caps at the official enum-picker
+ *  width (ModelsSection.module.css `select.input { max-width: 240px }` — "a
+ *  field-width dropdown reads as a text field") and ellipsizes with the full
+ *  value on the hover title — the option list itself always shows full text.
+ *  Before the cap an EN option string stretched the select ~2x its zh width,
+ *  breaking the card's cross-locale footprint grid; the cap is the durable
+ *  floor, copy de-redundancy the immediate relief. */
 export const selectStyle = {
   ...inputStyle,
   width: 'auto',
   minWidth: 0,
+  maxWidth: 240,
   height: 32,
   margin: 0,
   appearance: 'none',
   WebkitAppearance: 'none',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
   paddingRight: 24,
   backgroundImage: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2381858C\' stroke-width=\'2.4\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpolyline points=\'6 9 12 15 18 9\'/%3E%3C/svg%3E")',
   backgroundRepeat: 'no-repeat',
@@ -116,7 +127,7 @@ export const pageDescriptionStyle = {
   color: 'var(--dsw-alias-label-secondary)',
 } as const
 
-/** Card header row: h4 12px/500 secondary, ⓘ after the title, spacer, right control. */
+/** Card heading: the h4 inside a header row — 12px/500 secondary. */
 export const cardHeadingStyle = {
   margin: 0,
   fontSize: 12,
@@ -124,10 +135,19 @@ export const cardHeadingStyle = {
   color: 'var(--dsw-alias-label-secondary)',
 } as const
 
+/** Card header row: heading + ⓘ + pending badge, then a trailing control or a
+ *  headerActionsStyle group. R10: wraps like the official fold heads
+ *  (ModelsSection.module.css .foldHead — `flex-wrap: wrap; gap: 4px 8px`): a
+ *  fitting row is visually unchanged (the row-gap only applies between
+ *  wrapped lines); an overflowing one gains a second line instead of
+ *  squeezing its items — the pre-R10 no-wrap row folded the Restore button's
+ *  own label under EN label widths. The limits header keeps its spacer (its
+ *  right side is empty — no squeeze source). */
 export const cardHeaderRowStyle = {
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
-  gap: 8,
+  gap: '4px 8px',
 } as const
 
 export const listRowStyle = {
@@ -245,10 +265,13 @@ export const settingsCss = `
 `
 
 /** Route select: compact box (the closed value truncates with an ellipsis);
- *  the full route name rides the hover tooltip and option titles. */
+ *  the full route name rides the hover tooltip and option titles. R10-2: the
+ *  cap tightens 280→240 to the official enum-picker width, so the EN
+ *  placeholder ("Pick a pinned model…" post-trim) and zh boxes share one
+ *  footprint ceiling. */
 export const routeSelectStyle = {
   ...selectStyle,
-  maxWidth: 280,
+  maxWidth: 240,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -329,20 +352,91 @@ export const rowPopupButtonStyle = {
   cursor: 'pointer',
 } as const
 
-/* Which subagent window you are in: inside the sibling-switcher popup, the
- * row of the child you currently have open tints the plugin's amber identity
- * color, on top of the official bold "current" marker. The popup rows are
- * portaled to document.body, so this document-level rule keys on the
- * official aria contracts — the popup's `role="tree"` container
- * (SubagentHeaderLineage.tsx:709) plus the current row's `aria-current`
- * (set only on the child you have open). Scoping to the tree container keeps
- * the rule off any other treeitem the host may render; label spans inherit,
- * summary/metrics keep their own tertiary color; no hashed official class
- * names, no !important. If the host restructures the popup the tint silently
- * disappears — pure appearance, no functional loss. Injected for the page
- * lifetime by the client entry. */
+/* Page-lifetime rules, injected by the client entry. Three families:
+ *
+ * 1. Which subagent window you are in: the Session panel's roster section
+ *    (child windows) tints the row of the child you have open amber — the
+ *    plugin's identity color, the same token as the child-route model label
+ *    — on top of the official check marker. The rule keys on the roster row's
+ *    own `data-dsmp-roster-row` anchor plus the official `aria-current`, so
+ *    it reaches nothing else; label and check icon inherit the tint, the
+ *    trailing time keeps its own tertiary color.
+ *
+ * 2. The roster's section-title count: the official actions-slot idiom (the
+ *    forge change-requests count and the panel's own fold control, whose
+ *    css names it "the type of the counts beside the section titles") —
+ *    12px tertiary tabular text. The 16px pill badge beside activity
+ *    section titles is activity-kind-only in the panel's markup, not
+ *    reachable by a slot section. While the reader hovers a movable title
+ *    row the drag handle covers the count — seat semantics, not this rule.
+ *
+ * 3. The displaced lineage crumb: the lineage-title entry replaces the
+ *    official switcher trigger, and the official crumb styles live in a css
+ *    module the plugin cannot import, so these rules restate them — same
+ *    values as `ConversationRoot.module.css` `.crumb` (cursor comes from the
+ *    element: the ancestor button pointer, the current span default),
+ *    `.crumbCurrent`, and the hover fill. They scope to the seat's
+ *    `data-slot` wrapper (display: contents in the official renderer) plus
+ *    the entry's own `data-dsmp-crumb` anchor, so nothing else in the header
+ *    matches. If the host restyles its crumbs the restatement ages — pure
+ *    appearance, no functional loss. The retired sibling-switcher tree never
+ *    mounts while this plugin is enabled (its only renderer was the
+ *    displaced switcher), and when the plugin is disabled this stylesheet is
+ *    not injected at all, so no tree rule remains either way.
+ *
+ * 4. The model label's badged-name geometry: the official fallback that this
+ *    slot content replicates lays a badged model name out with
+ *    `ModelSelect.module.css` `.badgedName` (flex row, 4px gap, baseline,
+ *    nowrap, capped at the seat width), `.badgedNameText` (the name
+ *    ellipsizes, the badge never does — `.badge` flex none), but the seat
+ *    wraps slot content in a plain span, so those rules never reach ours.
+ *    Same values restated over the label's own `data-dsmp-badged-name`
+ *    anchors; the badge carries its anchor on a wrapper span because Tag
+ *    forwards no arbitrary props. If the host restyles its badged names the
+ *    restatement ages — pure appearance, no functional loss. */
 export const PAGE_STYLE_CSS = `
-[role='tree'] [role='treeitem'][aria-current='true'] { color: var(--dsw-alias-state-warn-primary); }
+[data-dsmp-roster-row][aria-current='true'] { color: var(--dsw-alias-state-warn-primary); }
+[data-dsmp-roster-count] { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxs-12); font-variant-numeric: tabular-nums; }
+[data-dsmp-badged-name] {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 4px;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+[data-dsmp-badged-name-text] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-dsmp-badge] { flex: none; }
+[data-slot='conversation.session.header.lineage'] [data-dsmp-crumb='ancestor'],
+[data-slot='conversation.session.header.lineage'] [data-dsmp-crumb='current'] {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-slot='conversation.session.header.lineage'] [data-dsmp-crumb='current'] {
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  cursor: default;
+}
+@media (hover: hover) {
+  [data-slot='conversation.session.header.lineage'] button[data-dsmp-crumb='ancestor']:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
 `
 
 /** Name input of a by-name mapping row (ADR 0006): the standard input face
@@ -352,8 +446,12 @@ export const nameInputStyle: React.CSSProperties = {
 }
 
 /** Restore-defaults button (ADR 0015 d2, 2026-11-14 fix): a PLAIN bordered
- *  button — never the select style, whose caret background made it look like
- *  a dropdown and whose affordance belied the no-op click in defaults mode. */
+ *  button — never the select style, whose caret background made it look like a
+ *  dropdown and whose affordance belied the no-op click in defaults mode.
+ *  R10: `whiteSpace: nowrap` — the official idiom keeps a button's label on
+ *  one line and moves the WHOLE button (or its group) to a wrapped line
+ *  instead (PluginManagerPage.module.css .failureRetry); the pre-R10 style
+ *  let a squeezed button fold "Restore Defaults" onto two internal lines. */
 export const resetButtonStyle: React.CSSProperties = {
   ...inputStyle,
   width: 'auto',
@@ -364,6 +462,29 @@ export const resetButtonStyle: React.CSSProperties = {
   cursor: 'pointer',
   lineHeight: 1.2,
   fontSize: 12,
+  whiteSpace: 'nowrap',
+} as const
+
+/** A card header's trailing action group (R10): the official fold-head actions
+ *  idiom (ModelsSection.module.css .foldActions — `inline-flex; gap;
+ *  margin-left: auto`) plus the never-fragment guarantee of the official
+ *  tight-row buttons (.failureRetry): `flex: none` + `whiteSpace: nowrap`.
+ *  When the header fits, the auto margin right-aligns the group on line 1;
+ *  when it overflows, the whole group lands on the second wrapped line,
+ *  still right-aligned (auto margins act per flex line) — a button's label
+ *  never wraps internally and the group never scatters. Deliberate
+ *  deviations from the official `.foldActions`: gap 8 keeps the card's
+ *  current inter-button spacing, and no minHeight (official 28px stabilises
+ *  fold toggles; this card's header rows are 26px). The inherited tradeoff:
+ *  below ~400px of content width the group overflows the card edge rather
+ *  than splitting — the same choice the official rows make. */
+export const headerActionsStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 8,
+  flex: 'none',
+  margin: '0 0 0 auto',
+  whiteSpace: 'nowrap',
 } as const
 
 /** "Pending save" badge for per-section dirty state (ADR 0016 d4): warn-coloured

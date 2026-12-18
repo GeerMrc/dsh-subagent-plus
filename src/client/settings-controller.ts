@@ -436,9 +436,16 @@ export class SettingsSectionController {
     this.#listeners.clear()
   }
 
-  /** Reload the model catalogue (adapter or settings invalidation); one in-flight load per generation. */
+  /** Reload the model catalogue (adapter or settings invalidation); one
+   *  in-flight load per generation. An invalidation landing mid-load is
+   *  latched dirty and served by exactly one trailing re-run, so an
+   *  adapters-updated storm settles on the latest world instead of
+   *  dropping the last event. */
   refreshCatalog = async (): Promise<void> => {
-    if (this.#catalogInFlight) return
+    if (this.#catalogInFlight) {
+      this.#catalogDirty = true
+      return
+    }
     this.#catalogInFlight = true
     try {
       const catalog = await this.#catalog.load()
@@ -454,10 +461,16 @@ export class SettingsSectionController {
       this.#patch({ routes: [], catalogFailed: true })
     } finally {
       this.#catalogInFlight = false
+      if (this.#catalogDirty && !this.#disposed) {
+        this.#catalogDirty = false
+        void this.refreshCatalog()
+      }
     }
   }
 
   #catalogInFlight = false
+  /** Trailing-edge latch: an invalidation arrived while a load was in flight. */
+  #catalogDirty = false
   /** Re-entry guard for save(); the footer's `saving` is the unified
    *  controller's state, not this controller's. */
   #saving = false

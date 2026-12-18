@@ -38,6 +38,7 @@ import {
   rowPopupStyle,
   cardHeaderRowStyle,
   cardHeadingStyle,
+  headerActionsStyle,
   cardStyle,
   fieldRowStyle,
   fieldLabelRowStyle,
@@ -326,9 +327,9 @@ export function SettingsSection(props: PropsLocale<typeof NS> & { controller: Se
           {saveState.saving ? t('action.saving') : t('action.save')}
         </button>
         {saveState.saved ? <span style={statusTextStyle('success')}>{t('action.saved')}</span> : null}
-        {saveState.blockedAt !== undefined ? <span style={statusTextStyle('error')}>{t('save.blockedAt').replace('{section}', sectionTitle(saveState.blockedAt))}</span> : null}
-        {saveState.failedAt !== undefined ? <span style={statusTextStyle('error')}>{t('save.failedAt').replace('{section}', sectionTitle(saveState.failedAt))}</span> : null}
-        {saveState.conflictAt !== undefined ? <span style={statusTextStyle('warn')}>{t('save.conflictAt').replace('{section}', sectionTitle(saveState.conflictAt))}</span> : null}
+        {saveState.blockedAt !== undefined ? <span style={statusTextStyle('error')}>{t('save.blockedAt', { section: sectionTitle(saveState.blockedAt) })}</span> : null}
+        {saveState.failedAt !== undefined ? <span style={statusTextStyle('error')}>{t('save.failedAt', { section: sectionTitle(saveState.failedAt) })}</span> : null}
+        {saveState.conflictAt !== undefined ? <span style={statusTextStyle('warn')}>{t('save.conflictAt', { section: sectionTitle(saveState.conflictAt) })}</span> : null}
       </footer>
     </div>
   )
@@ -477,10 +478,13 @@ function EditorRoutes(props: EditorProps) {
           {anyFieldDirty(state.value, state.draft, ['priority', 'strategy', 'provider', 'model', 'reasoningEffort'])
             ? <span style={pendingBadgeStyle}>{t('common.pending')}</span>
             : null}
-          <span style={{ flex: 1 }} />
           {draft.strategy === 'pinned'
             ? (
-              <>
+              // R10: the pinned header's two selects form ONE headerActionsStyle
+              // group (row wraps, group never scatters) — the EN row with the
+              // pending badge and both caps overflowed the settings column and
+              // squeezed the select before; the group now migrates whole.
+              <span style={headerActionsStyle}>
                 <Tooltip label={pinnedHover ?? t('strategy.pinnedPlaceholder')} side="bottom" delayMs={200} maxWidth={360} portal>
                   <select
                     className="dsmp-select"
@@ -503,7 +507,7 @@ function EditorRoutes(props: EditorProps) {
                     />
                     )
                   : null}
-              </>
+              </span>
               )
             : null}
         </div>
@@ -587,6 +591,7 @@ function EditorRoutes(props: EditorProps) {
             style={selectStyle}
             value={draft.strategy}
             aria-label={t('strategy.label')}
+            title={t(STRATEGY_KEYS.find(([id]) => id === draft.strategy)?.[1] ?? 'strategy.label')}
             onChange={event => { controller.setStrategy(event.target.value as StrategyId) }}
           >
             {STRATEGY_KEYS.map(([id, key]) => <option key={id} value={id}>{t(key)}</option>)}
@@ -605,35 +610,38 @@ function EditorRoutes(props: EditorProps) {
             {state.value !== undefined && state.draft !== undefined && (JSON.stringify(state.value.nameMap) !== JSON.stringify(state.draft.nameMap) || state.value.nameMapDefaults !== state.draft.nameMapDefaults || JSON.stringify(state.value.capabilityOverrides) !== JSON.stringify(state.draft.capabilityOverrides))
               ? <span style={pendingBadgeStyle}>{t('common.pending')}</span>
               : null}
-            <span style={{ flex: 1 }} />
-            {/* ADR 0015 d2 + 2026-11-14 fix: one persistent control in both
-                modes, styled as the plain action button it is (the select style
-                made it look like a dropdown). In pure defaults mode there is
-                nothing to reset — the button disables with an explanatory
-                title instead of firing a silent no-op; with stored rows being
-                ignored (degraded) it stays armed. Disabled styling is an
-                INLINE spread (ADR 0016 d4): CSS classes lose to inline cursor. */}
-            {!byNameLocked
-              ? <button
-                type="button"
-                className={resetFlash.label === undefined ? 'dsmp-hover' : 'dsmp-hover dsmp-flash'}
-                style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8, ...(draft.nameMapDefaults && draft.nameMap.length === 0 ? { opacity: 0.45, cursor: 'default' } : {}) }}
-                disabled={draft.nameMapDefaults && draft.nameMap.length === 0}
-                title={draft.nameMapDefaults && draft.nameMap.length === 0 ? t('byname.resetIdle') : t('byname.resetHint')}
-                aria-label={t('byname.reset')}
-                onClick={() => { controller.resetNameMapDefaults(); resetFlash.flash(t('byname.resetDone')) }}
-              >{resetFlash.label ?? t('byname.reset')}</button>
-              : null}
-            {/* Action cluster (M1/M6): compact 8px horizontal padding keeps
-                待保存＋四钮 on one line at the zh panel width; flexWrap stays
-                as the graceful floor for narrower windows (EN) — a static
-                second row beats clipping or hover-growing buttons. */}
-            <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {/* R10 (EN header overflow): all four actions live in ONE
+                headerActionsStyle group — the row wraps (cardHeaderRowStyle)
+                while the group never scatters, so an overflow lands the whole
+                group as a right-aligned second line instead of folding a
+                button's own label (the M/M6/N rounds already spent the text-
+                shortening ammunition; the structural idiom is the official
+                fold-head one). The group's flexed auto margin right-aligns it
+                on EVERY wrapped line; the zh card keeps its single line. The
+                M6-compacted flash labels are load-bearing for that single
+                line too. */}
+            <span style={headerActionsStyle}>
               {!byNameLocked
                 ? (
                   <>
-                    <button type="button" className={exportFlash.label === undefined ? 'dsmp-hover' : 'dsmp-hover dsmp-flash'} style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8 }} title={t('byname.research.hint').replace('{date}', String(KB_AS_OF))} onClick={() => { void exportResearch() }}>{exportFlash.label ?? t('byname.research.export')}</button>
-                    <button type="button" aria-expanded={importOpen} className={importFlash.label === undefined ? (importOpen ? 'dsmp-hover dsmp-open' : 'dsmp-hover') : 'dsmp-hover dsmp-flash'} style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8 }} title={t('byname.research.importTitle')} onClick={() => { setImportOpen(!importOpen); setImportError(undefined); if (!importOpen) setSourceOpen(false) }}>{importFlash.label ?? t('byname.research.import')}</button>
+                    {/* ADR 0015 d2 + 2026-11-14 fix: one persistent control in both
+                        modes, styled as the plain action button it is (the select style
+                        made it look like a dropdown). In pure defaults mode there is
+                        nothing to reset — the button disables with an explanatory
+                        title instead of firing a silent no-op; with stored rows being
+                        ignored (degraded) it stays armed. Disabled styling is an
+                        INLINE spread (ADR 0016 d4): CSS classes lose to inline cursor. */}
+                    <button
+                      type="button"
+                      className={resetFlash.label === undefined ? 'dsmp-hover' : 'dsmp-hover dsmp-flash'}
+                      style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8, ...(draft.nameMapDefaults && draft.nameMap.length === 0 ? { opacity: 0.45, cursor: 'default' } : {}) }}
+                      disabled={draft.nameMapDefaults && draft.nameMap.length === 0}
+                      title={draft.nameMapDefaults && draft.nameMap.length === 0 ? t('byname.resetIdle') : t('byname.resetHint')}
+                      aria-label={t('byname.reset')}
+                      onClick={() => { controller.resetNameMapDefaults(); resetFlash.flash(t('byname.resetDone')) }}
+                    >{resetFlash.label ?? t('byname.reset')}</button>
+                    <button type="button" aria-label={t('byname.research.export')} className={exportFlash.label === undefined ? 'dsmp-hover' : 'dsmp-hover dsmp-flash'} style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8 }} title={t('byname.research.hint').replace('{date}', String(KB_AS_OF))} onClick={() => { void exportResearch() }}>{exportFlash.label ?? t('byname.research.export')}</button>
+                    <button type="button" aria-expanded={importOpen} aria-label={t('byname.research.import')} className={importFlash.label === undefined ? (importOpen ? 'dsmp-hover dsmp-open' : 'dsmp-hover') : 'dsmp-hover dsmp-flash'} style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8 }} title={t('byname.research.importTitle')} onClick={() => { setImportOpen(!importOpen); setImportError(undefined); if (!importOpen) setSourceOpen(false) }}>{importFlash.label ?? t('byname.research.import')}</button>
                   </>
                 )
                 : null}
@@ -649,6 +657,7 @@ function EditorRoutes(props: EditorProps) {
                   <button
                     type="button"
                     aria-expanded={sourceOpen}
+                    aria-label={t('byname.research.source')}
                     className={sourceOpen ? 'dsmp-hover dsmp-open' : 'dsmp-hover'}
                     style={{ ...resetButtonStyle, paddingLeft: 8, paddingRight: 8 }}
                     title={(draft.capabilityOverrides?.length ?? 0) > 0
@@ -967,7 +976,7 @@ function routeFromValue(source: readonly RouteOption[], value: string): RouteOpt
   return source.find(route => route.provider === provider && route.model === model) ?? null
 }
 
-/** Bind factory closing over the controllers, mirroring the badge registration. */
+/** Bind factory closing over the controllers, so the section registers as one slot entry. */
 export function bindSettingsSection(controller: SettingsSectionController, limits: OfficialLimitsController, save: UnifiedSaveController) {
   return function BoundSettingsSection(props: PropsLocale<typeof NS>) {
     return <SettingsSection {...props} controller={controller} limits={limits} save={save} />

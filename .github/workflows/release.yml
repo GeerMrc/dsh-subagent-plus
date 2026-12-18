@@ -54,10 +54,26 @@ jobs:
           for f in docs/plugin-page.zh.md docs/plugin-page.en.md docs/settings.md docs/strategy.md docs/upgrade.md; do
             echo "$LIST" | grep -qx "package/$f" || { echo "P7 FAIL: $f missing from tarball"; exit 1; }
           done
+          # Every locale json MUST ship: the host resolves the intro card
+          # through locale/<lang>.json — a shipped card with an unshipped
+          # locale silently falls back to README (SKILL template extension).
+          for f in locale/*.json; do
+            echo "$LIST" | grep -qx "package/$f" || { echo "P7 FAIL: $f missing from tarball (card unreachable)"; exit 1; }
+          done
+          # Shape-conditional client assertion: a package exporting ./client
+          # MUST ship lib/client.js.
+          if node -e "process.exit(require('./package.json').exports?.['./client'] ? 0 : 1)"; then
+            echo "$LIST" | grep -qx "package/lib/client.js" || { echo "P7 FAIL: lib/client.js missing (./client export present)"; exit 1; }
+          fi
           if echo "$LIST" | grep -qE '^package/docs/(decisions/|dont-do\.md|e2e-manual\.md|release-runbook\.md|upstream-feedback)'; then
             echo 'P7 FAIL: internal governance docs leaked into the tarball'; exit 1
           fi
           echo 'P7 OK: detail targets present, no governance leak'
+      # Tarball face (W-03 closure, R13): the repo preflight's --tarball mode —
+      # locale/detail/exports/whitelist + placeholder scan + manifest prose —
+      # the same check the SKILL template runs; P7 above stays as redundant CI
+      # coverage (the template itself carries both).
+      - run: node scripts/release-preflight.mjs --tarball dist-artifacts/dsh-subagent-plus-*.tgz
       - run: gh release create "$GITHUB_REF_NAME" --generate-notes dist-artifacts/*.tgz || gh release upload "$GITHUB_REF_NAME" dist-artifacts/*.tgz --clobber
         env:
           GH_TOKEN: ${{ github.token }}

@@ -14,7 +14,7 @@
 1. 备份：`cp ~/.dsh/profiles/desktop/{package.json,cordis.patch.yml} ~/`（或带日期后缀）。
 2. 依赖行换新版本（或 `dsh plugin add`）；**版本回退（高→低）或同版本换包**需 `rm -rf node_modules/dsh-subagent-plus && pnpm install --force`。
 3. 重启桌面端。
-4. 验收冒烟：设置页正常回显既有配置；派一个子 Agent 看转录提示/徽章；`--dump-config` 核对插件条目。
+4. 验收冒烟：设置页正常回显既有配置；派一个子 Agent 看转录提示；`--dump-config` 核对插件条目。
 5. 回滚（分钟级）：还原两个备份文件 → 重装旧 tarball → 重启。
 
 ## §3 宿主（DSH）升级适配
